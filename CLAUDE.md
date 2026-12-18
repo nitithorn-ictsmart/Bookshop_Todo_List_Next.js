@@ -228,7 +228,7 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - [x] `npm run typecheck` + `npm run build` ผ่าน
 - [x] แยกชื่อ/พอร์ต/DB สำหรับ deploy (ข้อ 7) จาก To Do List
 - [x] deploy ขึ้น Ubuntu แล้ว (2026-12-18): pm2 `bookshop` :3001, nginx :8081, `bookshop_db` 12 เล่ม, ยิง API ด้วย curl ผ่านครบ (list / ISBN 200,404,400 / author / publisher / ภาษาไทย / CORS) และ To Do List เดิมไม่ถูกกระทบ
-- [x] IIS site `Bookshop` :8081 บน Windows รันแล้ว (หน้าเว็บตอบ 200) — ยังรอยืนยันในเบราว์เซอร์ว่าเห็น 12 เล่มและไม่มี error CORS
+- [x] IIS site `Bookshop` :8081 บน Windows รันแล้ว (หน้าเว็บตอบ 200) และยืนยันในเบราว์เซอร์แล้วว่าเห็น 12 เล่ม
 - [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
 - [ ] ยังไม่ได้รัน Postman collection ในโปรแกรม Postman จริง (ทุกเคสยิงด้วย curl ผ่านแล้ว)
 - [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404)
