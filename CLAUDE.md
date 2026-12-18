@@ -124,6 +124,27 @@ bash deploy/setup-ubuntu.sh
 1. Windows: `git push origin main`
 2. Ubuntu: `cd ~/todo-list && bash deploy/deploy.sh` (git pull → npm ci → migrate → build → copy `public/` + `.next/static` เข้า standalone → pm2 reload)
 
+### 7.2.1 ถ้า npm บน Ubuntu ช้า / ETIMEDOUT
+
+เครือข่ายของ VM เคยช้ามาก (~15 KB/s, การ์ด `enp0s3` มี error/drop) ทำให้ `npm ci` timeout แก้ชั่วคราวโดยไม่เปลี่ยนค่าถาวร:
+
+```bash
+cd ~/todo-list
+NODE_OPTIONS="--dns-result-order=ipv4first" \
+npm_config_registry=https://registry.npmmirror.com \
+npm_config_fetch_retries=5 npm_config_fetch_timeout=120000 \
+bash deploy/deploy.sh
+```
+
+`package-lock.json` มี hash ของทุกแพ็กเกจ npm จึงตรวจความถูกต้องแม้ดึงจาก mirror
+
+### 7.2.2 pm2 เริ่มเองตอนบูต (ต้องใช้ sudo ทำครั้งเดียว)
+
+```bash
+sudo env PATH="$PATH:/usr/bin" pm2 startup systemd -u admin --hp /home/admin
+pm2 save
+```
+
 ### 7.3 ตรวจสอบ
 
 ```bash
@@ -135,7 +156,10 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 ### 7.4 Windows dev (IIS)
 
-- ติดตั้ง IIS + URL Rewrite + ARR → เปิด Enable proxy → วาง `deploy/iis-web.config`
+- เครื่อง Windows นี้: IIS รันอยู่, URL Rewrite ติดตั้งแล้ว, **ARR ยังไม่ได้ติดตั้ง** (ต้องใช้สิทธิ์ admin)
+- ติดตั้ง ARR → IIS Manager → server → Application Request Routing Cache → Server Proxy Settings → Enable proxy
+- วาง `deploy/iis-web.config` เป็น `web.config` ในโฟลเดอร์ของ site (เช่น `C:\inetpub\wwwroot`) แล้วรัน Next.js ที่ :3000 บน Windows (`npm run dev` หรือ `npm run build && npm start`)
+- เปิดผ่าน `http://192.168.100.98` (origin นี้อยู่ใน `CORS_ALLOWED_ORIGINS` แล้ว) — ถ้าเปิดผ่าน `http://localhost:3000` จะโดน CORS ปฏิเสธ ต้องเพิ่ม origin นั้นบน Ubuntu ก่อน
 - `.env.local`: `NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88` (เปลี่ยนแล้วต้อง build ใหม่) และ origin ของ Windows ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu
 
 ## 8. Convention สำหรับ Claude
@@ -155,7 +179,11 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 - [x] วางแผนสถาปัตยกรรมและโครงสร้างไฟล์
 - [x] สร้างโค้ดโปรเจคทั้งหมด (typecheck + build ผ่านบน Windows)
-- [ ] ทดสอบกับ PostgreSQL บน Ubuntu
+- [x] ทดสอบกับ PostgreSQL บน Ubuntu (2026-12-18: deploy สำเร็จ, health ok, CRUD + ภาษาไทยผ่าน, CORS ผ่าน)
 - [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`) — ยังไม่ได้รันจริง
-- [ ] รัน setup-ubuntu.sh บน Ubuntu และตรวจ nginx / pm2
-- [ ] IIS บน Windows: ติดตั้ง URL Rewrite + ARR, เปิด Enable proxy, วาง `deploy/iis-web.config`
+- [x] รัน setup-ubuntu.sh บน Ubuntu, nginx + pm2 ทำงาน
+- [ ] pm2 startup ตอนบูต (ข้อ 7.2.2 — ต้อง sudo) และทดสอบรีบูต
+- [ ] ตรวจ/แก้เครือข่าย VM (การ์ดมี error/drop ทำให้ดาวน์โหลดช้า)
+- [ ] ทดสอบ UI ในเบราว์เซอร์
+- [ ] IIS บน Windows: ติดตั้ง ARR (URL Rewrite มีแล้ว), เปิด Enable proxy, วาง `deploy/iis-web.config`
+- [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
