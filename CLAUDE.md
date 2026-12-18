@@ -204,6 +204,7 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 ### 7.5 ทดสอบ
 
 - API: Postman collection (ข้อ 4) — `baseUrl` = `http://192.168.100.88:8081`
+- **ห้ามยิง `/api/*` ที่ Windows (`:8081` ของ 192.168.100.98 หรือ `127.0.0.1:3001`) เพื่อทดสอบ API** — Next.js บน Windows ไม่มี `DATABASE_URL` จะได้ 500 `internal server error` เสมอ (ปกติ) Windows ทำหน้าที่เสิร์ฟหน้าเว็บเท่านั้น หน้าเว็บเรียก API ไปที่ Ubuntu ผ่าน `NEXT_PUBLIC_API_BASE_URL` — ทดสอบ API ที่ Ubuntu (`192.168.100.88:8081`) เท่านั้น
 - หน้าเว็บ: เปิด `http://192.168.100.88:8081` และ `http://192.168.100.98:8081` ต้องเห็นหนังสือ 12 เล่ม พิมพ์ค้นหาผู้แต่ง/สำนักพิมพ์แล้วรายการกรองตาม (F12 ที่ `:8081` ของ Windows ต้องไม่มี error CORS)
 - Ubuntu: `pm2 status` (`bookshop` online), `sudo ss -tlnp | grep -E ':8081|:3001|:5432'` (3001, 5432 ต้องเป็น 127.0.0.1), `sudo -u postgres psql bookshop_db -c "SELECT count(*) FROM books;"` (ต้องได้ 12)
 - DB ล่ม: `sudo systemctl stop postgresql` → `/api/health` ต้องได้ 503 แล้ว `sudo systemctl start postgresql` (ระวัง: กระทบ To Do List ด้วย)
@@ -226,9 +227,10 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - [x] ปรับจาก To Do List เป็น Bookshop: ตาราง `books`, seed 12 เล่ม, API GET (list / ISBN / author / publisher), หน้าเว็บ, Postman collection (2026-12-18)
 - [x] `npm run typecheck` + `npm run build` ผ่าน
 - [x] แยกชื่อ/พอร์ต/DB สำหรับ deploy (ข้อ 7) จาก To Do List
-- [ ] ยังไม่ได้ทดสอบกับ PostgreSQL จริง / ยังไม่ได้ deploy ขึ้น Ubuntu และ IIS
+- [x] deploy ขึ้น Ubuntu แล้ว (2026-12-18): pm2 `bookshop` :3001, nginx :8081, `bookshop_db` 12 เล่ม, ยิง API ด้วย curl ผ่านครบ (list / ISBN 200,404,400 / author / publisher / ภาษาไทย / CORS) และ To Do List เดิมไม่ถูกกระทบ
+- [x] IIS site `Bookshop` :8081 บน Windows รันแล้ว (หน้าเว็บตอบ 200) — ยังรอยืนยันในเบราว์เซอร์ว่าเห็น 12 เล่มและไม่มี error CORS
 - [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
-- [ ] ยังไม่ได้ทดสอบ Postman collection กับเซิร์ฟเวอร์จริง
+- [ ] ยังไม่ได้รัน Postman collection ในโปรแกรม Postman จริง (ทุกเคสยิงด้วย curl ผ่านแล้ว)
 - [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404)
 - [ ] API ไม่มีระบบล็อกอิน (พอสำหรับ lab ภายใน)
 - [ ] ภาพ `Todo_List.jpg` เป็นของโปรเจคเดิม (และยังเขียน Apache)
