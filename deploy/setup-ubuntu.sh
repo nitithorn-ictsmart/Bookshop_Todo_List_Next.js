@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ตั้งค่า Ubuntu ครั้งแรก (รันซ้ำได้) — ใช้ user ปกติที่มี sudo ไม่ใช่ root
-# ใช้หลัง git clone แล้ว:  cd ~/todo-list && bash deploy/setup-ubuntu.sh
+# ใช้หลัง git clone แล้ว:  cd ~/bookshop && bash deploy/setup-ubuntu.sh
 set -euo pipefail
 
 [ "$(id -u)" -ne 0 ] || { echo "อย่ารันด้วย root ให้ใช้ user ปกติที่มี sudo"; exit 1; }
 cd "$(dirname "$0")/.."
 APP_DIR="$(pwd)"
 
-DB_NAME="todo_db"
-DB_USER="todo_user"
+DB_NAME="bookshop_db"
+DB_USER="bookshop_user"
 SERVER_IP="${SERVER_IP:-192.168.100.88}"
 WINDOWS_IP="${WINDOWS_IP:-192.168.100.98}"
 
@@ -47,7 +47,7 @@ SQL
   umask 077
   cat > .env.production <<EOF
 DATABASE_URL=postgresql://${DB_USER}:${DB_PASS}@localhost:5432/${DB_NAME}
-CORS_ALLOWED_ORIGINS=http://${WINDOWS_IP},http://${WINDOWS_IP}:8080,http://${SERVER_IP}
+CORS_ALLOWED_ORIGINS=http://${WINDOWS_IP},http://${WINDOWS_IP}:8081,http://${SERVER_IP},http://${SERVER_IP}:8081
 NEXT_PUBLIC_API_BASE_URL=
 EOF
   echo "สร้าง .env.production แล้ว (สิทธิ์ 600)"
@@ -56,16 +56,17 @@ else
 fi
 
 echo "==> 5/7 ตั้งค่า nginx"
-sudo cp deploy/nginx-todo.conf /etc/nginx/sites-available/todo
-sudo ln -sf /etc/nginx/sites-available/todo /etc/nginx/sites-enabled/todo
-sudo rm -f /etc/nginx/sites-enabled/default
+sudo cp deploy/nginx-bookshop.conf /etc/nginx/sites-available/bookshop
+sudo ln -sf /etc/nginx/sites-available/bookshop /etc/nginx/sites-enabled/bookshop
+# ไม่ลบ default / site ของ To Do List — อยู่ร่วมกันคนละพอร์ต
 sudo nginx -t
 sudo systemctl enable nginx
 sudo systemctl reload nginx
 
-echo "==> 6/7 Firewall (เปิดเฉพาะ SSH และ HTTP — ไม่เปิด 5432/3000)"
+echo "==> 6/7 Firewall (เปิดเฉพาะ SSH, HTTP, 8081 — ไม่เปิด 5432/3001)"
 sudo ufw allow OpenSSH
 sudo ufw allow 'Nginx HTTP'
+sudo ufw allow 8081/tcp
 sudo ufw --force enable
 
 echo "==> 7/7 deploy แอป และตั้ง pm2 ให้เริ่มเองตอนบูต"
@@ -74,5 +75,5 @@ sudo env PATH="$PATH:/usr/bin" pm2 startup systemd -u "$USER" --hp "$HOME" >/dev
 pm2 save
 
 echo
-echo "เสร็จแล้ว — ตรวจ: curl http://${SERVER_IP}/api/health"
+echo "เสร็จแล้ว — ตรวจ: curl http://${SERVER_IP}:8081/api/health"
 echo "โฟลเดอร์แอป: ${APP_DIR}"

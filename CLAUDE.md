@@ -1,10 +1,10 @@
-# CLAUDE.md — To Do List Project CRUD (Next.js)
+# CLAUDE.md — Bookshop API (Next.js)
 
 คู่มือให้ Claude (VS Code) อ่านก่อนทำงานในโปรเจคนี้ ภาพ flow ต้นฉบับ: `Todo_List.jpg`
 
 ## 1. ภาพรวม
 
-โปรเจค Todo List (CRUD) เขียนด้วย **Next.js 15 (App Router) + TypeScript + Tailwind CSS v4** ใช้แอปเดียวที่มีทั้งหน้าเว็บและ API (Route Handlers) เก็บข้อมูลใน **PostgreSQL**
+โปรเจค Bookshop (API ดึงข้อมูลหนังสือ แบบอ่านอย่างเดียว) ต่อยอดจากโปรเจค To Do List เขียนด้วย **Next.js 15 (App Router) + TypeScript + Tailwind CSS v4** ใช้แอปเดียวที่มีทั้งหน้าเว็บและ API (Route Handlers) เก็บข้อมูลใน **PostgreSQL**
 
 > ภาพ flow วาด Frontend กับ API แยกกล่อง แต่ในโค้ดเป็น Next.js แอปเดียว (build เดียว deploy เดียว) ส่วน "Frontend บน Windows" คือรัน Next.js ตัวเดียวกันบน Windows แล้วชี้ API ไป Ubuntu ผ่าน `NEXT_PUBLIC_API_BASE_URL`
 > ภาพ `Todo_List.jpg` ยังเขียนว่า Apache — ของจริงใช้ nginx (ควรแก้ภาพให้ตรง)
@@ -16,12 +16,12 @@ Claude in VS Code
       │
       ▼
 Windows 192.168.100.98 (เครื่อง dev)
-  ├─ IIS (reverse proxy) → Frontend (Next.js :3000)
+  ├─ IIS (reverse proxy) → Frontend (Next.js :3001)
   ├─ ── API calls ─────────────────────────┐
   └─ git push → GitHub ──(git pull)──┐     │
                                      ▼     ▼
                         Ubuntu 192.168.100.88
-                          ├─ nginx (:80) → Next.js (:3000, pm2)
+                          ├─ nginx (:8081) → Next.js (:3001, pm2)
                           │     ├─ Frontend
                           │     └─ API (/api/*)
                           └─ PostgreSQL (localhost:5432)
@@ -36,58 +36,64 @@ Windows 192.168.100.98 (เครื่อง dev)
 ## 3. โครงสร้างไฟล์
 
 ```
-To_do_list/
+Bookshop_To_do_list/
 ├─ CLAUDE.md
 ├─ package.json / tsconfig.json / next.config.mjs   (output: "standalone")
 ├─ postcss.config.mjs            Tailwind v4 (@tailwindcss/postcss); globals.css มีแค่ @import "tailwindcss"
 ├─ public/
 ├─ .env.example  .gitignore  ecosystem.config.cjs   (pm2)
-├─ db/schema.sql                 ตาราง todos
-├─ scripts/migrate.mjs           รัน schema.sql
-├─ scripts/e2e.mjs               ชุดทดสอบ E2E ยิงระบบจริง (npm run test:e2e)
+├─ db/schema.sql                 ตาราง books
+├─ db/seed.sql                   หนังสือตัวอย่าง 12 เล่ม (idempotent: ON CONFLICT DO NOTHING)
+├─ postman/Bookshop.postman_collection.json   Collection + test script (Import เข้า Postman)
+├─ scripts/migrate.mjs           รัน schema.sql + seed.sql
 ├─ src/
 │  ├─ app/
 │  │  ├─ layout.tsx, page.tsx, globals.css
 │  │  └─ api/
-│  │     ├─ todos/route.ts       GET (list), POST (create)
-│  │     ├─ todos/[id]/route.ts  GET, PATCH, DELETE
+│  │     ├─ books/route.ts       GET (list + filter ?author= &publisher=)
+│  │     ├─ books/[isbn]/route.ts GET ตาม ISBN
 │  │     └─ health/route.ts      ตรวจ API + DB
-│  ├─ components/TodoApp.tsx     UI (client component)
+│  ├─ components/BookList.tsx    UI (client component) ค้นหาตามผู้แต่ง/สำนักพิมพ์
 │  ├─ lib/
 │  │  ├─ db.ts                   pg Pool (ตัวเดียวต่อ process)
-│  │  ├─ todo-repo.ts            SQL ทั้งหมดอยู่ที่นี่
+│  │  ├─ book-repo.ts            SQL ทั้งหมดอยู่ที่นี่
 │  │  ├─ validation.ts           ตรวจ input
 │  │  └─ api-client.ts           fetch ฝั่ง Frontend (ใช้ NEXT_PUBLIC_API_BASE_URL)
 │  ├─ middleware.ts              CORS สำหรับ /api/*
-│  └─ types/todo.ts
+│  └─ types/book.ts
 └─ deploy/
-   ├─ nginx-todo.conf            Ubuntu
+   ├─ nginx-bookshop.conf         Ubuntu (พอร์ต 8081)
    ├─ iis-web.config             Windows (URL Rewrite + ARR)
-   ├─ setup-iis.ps1              Windows (admin): ARR + IIS site พอร์ต 8080 + task รัน Next.js
+   ├─ setup-iis.ps1              Windows (admin): ARR + IIS site พอร์ต 8081 + task รัน Next.js
    ├─ setup-ubuntu.sh            Ubuntu: ติดตั้งครั้งแรก (แพ็กเกจ, DB, nginx, ufw, pm2)
    └─ deploy.sh                  Ubuntu: pull → ci → migrate → build → pm2 reload
 ```
 
-## 4. API
+## 4. API (อ่านอย่างเดียว ตอบ JSON)
 
 | Method | Path | หน้าที่ | Status |
 |---|---|---|---|
-| GET | `/api/todos` | รายการทั้งหมด | 200 |
-| POST | `/api/todos` | สร้าง `{title, description?}` | 201 / 400 |
-| GET | `/api/todos/:id` | ดูรายการเดียว | 200 / 404 |
-| PATCH | `/api/todos/:id` | แก้ `{title?, description?, completed?}` | 200 / 400 / 404 |
-| DELETE | `/api/todos/:id` | ลบ | 204 / 404 |
+| GET | `/api/books` | หนังสือทั้งหมด (เรียงผู้แต่ง → ปี → ISBN) | 200 |
+| GET | `/api/books/:isbn` | ค้นด้วย ISBN-13 (ใส่ขีดได้) คืนเล่มเดียว | 200 / 400 ISBN ผิดรูปแบบหรือ check digit ผิด / 404 |
+| GET | `/api/books?author=...` | หนังสือของผู้แต่ง (ค้นบางส่วน ไม่สนตัวพิมพ์) | 200 (ไม่พบ = `[]`) / 400 ถ้าค่าว่าง |
+| GET | `/api/books?publisher=...` | หนังสือของสำนักพิมพ์ | 200 / 400 |
 | GET | `/api/health` | ตรวจสถานะ | 200 / 503 |
 
-ตาราง `todos`: `id`, `title` (≤200), `description`, `completed`, `created_at`, `updated_at`
+ใช้ `author` + `publisher` ร่วมกันได้ (AND)
+
+ตาราง `books`: `isbn` (CHAR 13 ตัวเลขล้วน, PK), `title` (≤200), `author`, `publisher`, `publish_year`
+ข้อมูลตัวอย่าง 12 เล่ม (ชื่อ/ผู้แต่งสมมติ): ผู้แต่ง 4 คน คนละ 3 เล่ม (สมชาย ใจดี, Anna Brooks, วิภาวดี รุ่งเรือง, Daniel Reed) สำนักพิมพ์ 4 แห่ง แห่งละ 3 เล่ม (ดอกหญ้า, ใบไม้, Greenleaf Press, Northwind Books)
+
+### ทดสอบด้วย Postman
+Import `postman/Bookshop.postman_collection.json` (ตัวแปร `baseUrl` ค่าเริ่มต้น `http://192.168.100.88:8081`; ทดสอบ dev ในเครื่องเปลี่ยนเป็น `http://localhost:3001`) แล้วกด Run collection — มี test script ตรวจ status/โครงสร้าง/จำนวนเล่มให้ทุก request
 
 ## 5. Environment variables
 
 | ตัวแปร | ใช้ที่ | ความหมาย |
 |---|---|---|
 | `DATABASE_URL` | Ubuntu | connection string PostgreSQL |
-| `CORS_ALLOWED_ORIGINS` | Ubuntu | origin ที่เรียก API ได้ เช่น `http://192.168.100.98,http://192.168.100.98:8080,http://192.168.100.88` |
-| `NEXT_PUBLIC_API_BASE_URL` | Frontend | ว่าง = same-origin (Ubuntu); Windows dev = `http://192.168.100.88` |
+| `CORS_ALLOWED_ORIGINS` | Ubuntu | origin ที่เรียก API ได้ เช่น `http://192.168.100.98,http://192.168.100.98:8081,http://192.168.100.88,http://192.168.100.88:8081` |
+| `NEXT_PUBLIC_API_BASE_URL` | Frontend | ว่าง = same-origin (Ubuntu); Windows dev = `http://192.168.100.88:8081` |
 
 - ใช้ `.env.local` (Windows) / `.env.production` (Ubuntu) — **ห้าม commit** ไฟล์ `.env*` ยกเว้น `.env.example`
 - `NEXT_PUBLIC_*` ถูกฝังตอน build ถ้าเปลี่ยนต้อง build ใหม่
@@ -96,39 +102,51 @@ To_do_list/
 
 ```bash
 npm install            # ติดตั้ง
-npm run dev            # dev server (0.0.0.0:3000)
+npm run dev            # dev server (0.0.0.0:3001)
 npm run typecheck      # ตรวจ TypeScript
 npm run build          # build production
 npm start              # รัน production
 npm run db:migrate     # สร้าง/อัปเดตตาราง (ต้องมี DATABASE_URL)
-npm run test:e2e       # ทดสอบระบบจริงครบ (API, validation, CORS, frontend, security) ~68 ข้อ
 ```
 
-`test:e2e` ยิง Ubuntu (`E2E_API_URL`, ค่าเริ่มต้น `http://192.168.100.88`) และ IIS บน Windows (`E2E_WIN_HOST`) เขียน/ลบข้อมูลจริงแล้วล้างเอง; ถ้า Windows ปิดอยู่ใช้ `E2E_SKIP_WIN=1` ควรรันหลังทุกครั้งที่ deploy
 
 
 ## 7. Deploy (Windows → GitHub → Ubuntu)
 
-Repo: `https://github.com/nitithorn-ictsmart/Todo_list_Next.js` (branch `main`)
+> **แยกจาก To Do List แล้ว (อยู่เครื่องเดียวกันได้ ไม่ชนกัน):**
+>
+> | | To Do List (เดิม) | Bookshop |
+> |---|---|---|
+> | Next.js (127.0.0.1) | 3000 | **3001** |
+> | nginx บน Ubuntu | 80 | **8081** |
+> | IIS บน Windows | 8080 | **8081** |
+> | pm2 / โฟลเดอร์ Ubuntu | `todo-list` / `~/todo-list` | **`bookshop` / `~/bookshop`** |
+> | DB / user | `todo_db` / `todo_user` | **`bookshop_db` / `bookshop_user`** |
+> | nginx site | `todo` | **`bookshop`** |
+> | IIS site / task / โฟลเดอร์ | `TodoList` / `TodoList-Next` | **`Bookshop` / `Bookshop-Next` / `C:\inetpub\bookshop`** |
+>
+> `.env.production` ของ Bookshop ต้องมี origin `:8081` ใน `CORS_ALLOWED_ORIGINS` (setup-ubuntu.sh ใส่ให้แล้ว)
+
+Repo: `https://github.com/nitithorn-ictsmart/Bookshop_Todo_List_Next.js` (branch `main`) — `origin` ในเครื่องชี้ไปที่นี่แล้ว แต่ต้องสร้าง repo ว่างบน GitHub ก่อน push ครั้งแรก
 
 ### 7.1 ตั้งค่า Ubuntu ครั้งแรก (192.168.100.88)
 
 ```bash
 # ใช้ user ปกติที่มี sudo (ไม่ใช่ root)
-git clone https://github.com/nitithorn-ictsmart/Todo_list_Next.js.git ~/todo-list
-cd ~/todo-list
+git clone https://github.com/nitithorn-ictsmart/Bookshop_Todo_List_Next.js.git ~/bookshop
+cd ~/bookshop
 bash deploy/setup-ubuntu.sh
 ```
 
-`deploy/setup-ubuntu.sh` (รันซ้ำได้) ทำตามลำดับ: ติดตั้ง nginx / PostgreSQL / Node 22 / pm2 / ufw → สร้าง DB `todo_db` + user `todo_user` พร้อมสุ่มรหัสผ่านแล้วเขียน `.env.production` (สิทธิ์ 600) → ติดตั้ง nginx site → เปิด ufw เฉพาะ SSH + HTTP → `deploy.sh` → `pm2 startup` + `pm2 save`
+`deploy/setup-ubuntu.sh` (รันซ้ำได้) ทำตามลำดับ: ติดตั้ง nginx / PostgreSQL / Node 22 / pm2 / ufw → สร้าง DB `bookshop_db` + user `bookshop_user` พร้อมสุ่มรหัสผ่านแล้วเขียน `.env.production` (สิทธิ์ 600) → ติดตั้ง nginx site (พอร์ต 8081 ไม่แตะ site ของ To Do List) → เปิด ufw เฉพาะ SSH + HTTP + 8081 → `deploy.sh` → `pm2 startup` + `pm2 save`
 - ถ้า IP ต่างจากค่าเริ่มต้น: `SERVER_IP=... WINDOWS_IP=... bash deploy/setup-ubuntu.sh`
 - ถ้า repo เป็น private ต้องตั้ง credential / deploy key บน Ubuntu ก่อน clone
-- ไม่เปิดพอร์ต 5432 และ 3000 (Next.js ฟัง 127.0.0.1 เท่านั้น)
+- ไม่เปิดพอร์ต 5432 และ 3001 (Next.js ฟัง 127.0.0.1 เท่านั้น)
 
 ### 7.2 Deploy รอบถัดไป
 
 1. Windows: `git push origin main`
-2. Ubuntu: `cd ~/todo-list && bash deploy/deploy.sh` (git pull → npm ci → migrate → build → copy `public/` + `.next/static` เข้า standalone → pm2 reload)
+2. Ubuntu: `cd ~/bookshop && bash deploy/deploy.sh` (git pull → npm ci → migrate → build → copy `public/` + `.next/static` เข้า standalone → pm2 reload)
 
 ### 7.2.1 ถ้า npm บน Ubuntu ช้า / ETIMEDOUT
 
@@ -140,7 +158,7 @@ bash deploy/setup-ubuntu.sh
 ถ้าเครือข่ายยังช้าด้วยสาเหตุอื่น ใช้ mirror ชั่วคราวโดยไม่เปลี่ยนค่าถาวร:
 
 ```bash
-cd ~/todo-list
+cd ~/bookshop
 NODE_OPTIONS="--dns-result-order=ipv4first" \
 npm_config_registry=https://registry.npmmirror.com \
 npm_config_fetch_retries=5 npm_config_fetch_timeout=120000 \
@@ -159,36 +177,43 @@ pm2 save
 ### 7.3 ตรวจสอบ
 
 ```bash
-curl http://192.168.100.88/api/health      # {"status":"ok","api":"up","db":"up"}
-pm2 status && pm2 logs todo-list --lines 50
+curl http://192.168.100.88:8081/api/health      # {"status":"ok","api":"up","db":"up"}
+pm2 status && pm2 logs bookshop --lines 50
 sudo nginx -t && sudo systemctl status nginx
-sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1 เท่านั้น
+sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1 เท่านั้น
 ```
 
 ### 7.4 Windows dev (IIS)
 
-**ห้ามวาง rule proxy แบบ catch-all ใน Default Web Site (`C:\inetpub\wwwroot`)** — พอร์ต 80 ของเครื่อง Windows มีเว็บอื่นอยู่ (lcms, visitor_monitor, web_socket, …) จะพังหมด จึงใช้ **IIS site แยก "TodoList" พอร์ต 8080** โฟลเดอร์ `C:\inetpub\todo-list`
+**ห้ามวาง rule proxy แบบ catch-all ใน Default Web Site (`C:\inetpub\wwwroot`)** — พอร์ต 80 ของเครื่อง Windows มีเว็บอื่นอยู่ (lcms, visitor_monitor, web_socket, …) จะพังหมด จึงใช้ **IIS site แยก "Bookshop" พอร์ต 8081** โฟลเดอร์ `C:\inetpub\bookshop` (To Do List ใช้ 8080)
 
 - สถานะเครื่อง Windows นี้: IIS รันอยู่, URL Rewrite และ ARR 3.0 ติดตั้งแล้ว (ARR อยู่ที่ `C:\Program Files\IIS\Application Request Routing\` ไม่ใช่ System32)
 - ตั้งค่าทั้งหมดในครั้งเดียว: เปิด PowerShell **แบบ Administrator** แล้วรัน
   ```powershell
-  cd D:\Project\Next.js\To_do_list
+  cd D:\Project\Next.js\Bookshop_To_do_list
   powershell -ExecutionPolicy Bypass -File deploy\setup-iis.ps1 -ArrMsi <path ของ requestRouter_amd64.msi>
   ```
   (ถ้ายังไม่มีไฟล์ ARR ให้โหลด ARR 3.0 จาก Microsoft: `https://download.microsoft.com/download/E/9/8/E9849D6A-020E-47E4-9FD0-A023E99B54EB/requestRouter_amd64.msi` — สคริปต์ตรวจลายเซ็น Microsoft ให้)
-- สคริปต์ทำ: ติดตั้ง ARR → Enable proxy → สร้าง site + app pool พอร์ต 8080 → วาง `web.config` (proxy ไป `127.0.0.1:3000`) → เปิด firewall 8080 → สร้าง Scheduled Task `TodoList-Next` รัน `next start` ตอนเปิดเครื่อง
-- ก่อนรัน: `npm run build` บน Windows โดยมี `.env.local` (`NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88`)
-- เปิดใช้ที่ `http://192.168.100.98:8080` (origin นี้ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu — ใส่แล้ว)
-- เปิดผ่าน `http://localhost:3000` จะโดน CORS ปฏิเสธ ถ้าต้องใช้ให้เพิ่ม origin นั้นบน Ubuntu
+- สคริปต์ทำ: ติดตั้ง ARR → Enable proxy → สร้าง site + app pool พอร์ต 8081 → วาง `web.config` (proxy ไป `127.0.0.1:3001`) → เปิด firewall 8081 → สร้าง Scheduled Task `Bookshop-Next` รัน `next start` ตอนเปิดเครื่อง
+- ก่อนรัน: `npm run build` บน Windows โดยมี `.env.local` (`NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88:8081`)
+- เปิดใช้ที่ `http://192.168.100.98:8081` (origin นี้ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu — ใส่แล้ว)
+- เปิดผ่าน `http://localhost:3001` จะโดน CORS ปฏิเสธ ถ้าต้องใช้ให้เพิ่ม origin นั้นบน Ubuntu
 
 > **เปลี่ยน `.env.production` บน Ubuntu:** รัน `bash deploy/deploy.sh` (ลบ + สตาร์ต pm2 ใหม่เพื่อรับ env ใหม่) — `pm2 reload --update-env` ไม่ทับ env เดิม ห้ามพึ่ง
+
+### 7.5 ทดสอบ
+
+- API: Postman collection (ข้อ 4) — `baseUrl` = `http://192.168.100.88:8081`
+- หน้าเว็บ: เปิด `http://192.168.100.88:8081` และ `http://192.168.100.98:8081` ต้องเห็นหนังสือ 12 เล่ม พิมพ์ค้นหาผู้แต่ง/สำนักพิมพ์แล้วรายการกรองตาม (F12 ที่ `:8081` ของ Windows ต้องไม่มี error CORS)
+- Ubuntu: `pm2 status` (`bookshop` online), `sudo ss -tlnp | grep -E ':8081|:3001|:5432'` (3001, 5432 ต้องเป็น 127.0.0.1), `sudo -u postgres psql bookshop_db -c "SELECT count(*) FROM books;"` (ต้องได้ 12)
+- DB ล่ม: `sudo systemctl stop postgresql` → `/api/health` ต้องได้ 503 แล้ว `sudo systemctl start postgresql` (ระวัง: กระทบ To Do List ด้วย)
 
 ## 8. Convention สำหรับ Claude
 
 - ใช้ TypeScript strict, alias `@/*` → `src/*`
-- SQL อยู่ใน `src/lib/todo-repo.ts` เท่านั้น และใช้ parameterized query (`$1, $2`) ห้ามต่อสตริง
+- SQL อยู่ใน `src/lib/book-repo.ts` เท่านั้น และใช้ parameterized query (`$1, $2`) ห้ามต่อสตริง
 - Route Handler ตรวจ input ผ่าน `validation.ts` ก่อนเรียก repo; ส่ง `{ error: string }` พร้อม status ที่ถูกต้อง
-- เพิ่ม/แก้ field ของ todo ต้องแก้ครบ: `db/schema.sql`, `types/todo.ts`, `todo-repo.ts`, `validation.ts`, UI
+- เพิ่ม/แก้ field ของ book ต้องแก้ครบ: `db/schema.sql`, `db/seed.sql`, `types/book.ts`, `book-repo.ts`, `validation.ts`, UI, Postman collection
 - แก้ schema ให้เขียนแบบ idempotent (`IF NOT EXISTS`) หรือเพิ่มไฟล์ migration ใหม่ ห้ามลบข้อมูลโดยไม่ถามผู้ใช้
 - ห้าม hardcode รหัสผ่าน/ connection string ในโค้ด
 - อัปเดตไฟล์นี้ทุกครั้งที่เปลี่ยนโครงสร้างหรือ flow
@@ -198,17 +223,12 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 ## 9. สถานะ
 
-- [x] วางแผนสถาปัตยกรรมและโครงสร้างไฟล์
-- [x] สร้างโค้ดโปรเจคทั้งหมด (typecheck + build ผ่านบน Windows)
-- [x] ทดสอบกับ PostgreSQL บน Ubuntu (2026-12-18: deploy สำเร็จ, health ok, CRUD + ภาษาไทยผ่าน, CORS ผ่าน)
-- [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`)
-- [x] รัน setup-ubuntu.sh บน Ubuntu, nginx + pm2 ทำงาน
-- [x] pm2 startup ตอนบูต (ข้อ 7.2.2) — ทดสอบรีบูตแล้ว แอปขึ้นเอง (2026-12-18)
-- [x] เครือข่าย VM: แก้แล้วโดยปิด RSC บน Windows host (ข้อ 7.2.1) — ดาวน์โหลด ~9 KB/s → ~11 MB/s
-- [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
-- [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
-- [x] ทดสอบครบ (2026-12-18): `npm run test:e2e` 68/68, UI คลิกจริงด้วย Edge (เพิ่ม/ติ๊ก/แก้/ยกเลิก/ลบ/รีเฟรช) ผ่านทั้ง `:8080` และ Ubuntu, DB ล่ม → health 503 / API 500 ข้อความทั่วไป
-- [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404 ทำให้เกิด console error เล็กน้อย) — เพิ่ม `src/app/icon.svg` แล้ว deploy ได้
-- [ ] VM Ubuntu ไม่เริ่มเองเมื่อ Windows รีบูต (ต้องเปิดเอง หรือทำ Scheduled Task `VBoxManage startvm ... --type headless`)
-- [ ] API ไม่มีระบบล็อกอิน (ใครในเครือข่ายก็ CRUD ได้) — พอสำหรับ lab ภายใน
-- [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
+- [x] ปรับจาก To Do List เป็น Bookshop: ตาราง `books`, seed 12 เล่ม, API GET (list / ISBN / author / publisher), หน้าเว็บ, Postman collection (2026-12-18)
+- [x] `npm run typecheck` + `npm run build` ผ่าน
+- [x] แยกชื่อ/พอร์ต/DB สำหรับ deploy (ข้อ 7) จาก To Do List
+- [ ] ยังไม่ได้ทดสอบกับ PostgreSQL จริง / ยังไม่ได้ deploy ขึ้น Ubuntu และ IIS
+- [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
+- [ ] ยังไม่ได้ทดสอบ Postman collection กับเซิร์ฟเวอร์จริง
+- [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404)
+- [ ] API ไม่มีระบบล็อกอิน (พอสำหรับ lab ภายใน)
+- [ ] ภาพ `Todo_List.jpg` เป็นของโปรเจคเดิม (และยังเขียน Apache)

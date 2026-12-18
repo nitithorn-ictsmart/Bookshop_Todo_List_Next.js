@@ -1,60 +1,27 @@
-import type { CreateTodoInput, UpdateTodoInput } from "@/types/todo";
+import type { BookFilter } from "@/types/book";
 
-export const TITLE_MAX = 200;
+export const FILTER_MAX = 100;
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+// รับ ISBN-13 (มี/ไม่มีขีด/ช่องว่าง) คืนค่าตัวเลขล้วน 13 หลัก; ตรวจ check digit ด้วย
+export function parseIsbn(raw: string): string | null {
+  const isbn = raw.replace(/[-\s]/g, "");
+  if (!/^\d{13}$/.test(isbn)) return null;
+  const sum = [...isbn].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+  return sum % 10 === 0 ? isbn : null;
 }
 
-function checkTitle(v: unknown): Result<string> {
-  if (typeof v !== "string") return { ok: false, error: "title must be a string" };
-  const title = v.trim();
-  if (!title) return { ok: false, error: "title is required" };
-  if (title.length > TITLE_MAX)
-    return { ok: false, error: `title must be at most ${TITLE_MAX} characters` };
-  return { ok: true, value: title };
-}
-
-export function parseId(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n > 0 && n <= 2147483647 ? n : null;
-}
-
-export function validateCreate(body: unknown): Result<CreateTodoInput> {
-  if (!isObject(body)) return { ok: false, error: "body must be a JSON object" };
-  const title = checkTitle(body.title);
-  if (!title.ok) return title;
-  let description = "";
-  if (body.description !== undefined && body.description !== null) {
-    if (typeof body.description !== "string")
-      return { ok: false, error: "description must be a string" };
-    description = body.description.trim();
+export function parseFilter(params: URLSearchParams): Result<BookFilter> {
+  const out: BookFilter = {};
+  for (const key of ["author", "publisher"] as const) {
+    const v = params.get(key);
+    if (v === null) continue;
+    const t = v.trim();
+    if (!t) return { ok: false, error: `${key} must not be empty` };
+    if (t.length > FILTER_MAX)
+      return { ok: false, error: `${key} must be at most ${FILTER_MAX} characters` };
+    out[key] = t;
   }
-  return { ok: true, value: { title: title.value, description } };
-}
-
-export function validateUpdate(body: unknown): Result<UpdateTodoInput> {
-  if (!isObject(body)) return { ok: false, error: "body must be a JSON object" };
-  const out: UpdateTodoInput = {};
-  if (body.title !== undefined) {
-    const title = checkTitle(body.title);
-    if (!title.ok) return title;
-    out.title = title.value;
-  }
-  if (body.description !== undefined) {
-    if (typeof body.description !== "string")
-      return { ok: false, error: "description must be a string" };
-    out.description = body.description.trim();
-  }
-  if (body.completed !== undefined) {
-    if (typeof body.completed !== "boolean")
-      return { ok: false, error: "completed must be a boolean" };
-    out.completed = body.completed;
-  }
-  if (Object.keys(out).length === 0)
-    return { ok: false, error: "no updatable fields provided" };
   return { ok: true, value: out };
 }

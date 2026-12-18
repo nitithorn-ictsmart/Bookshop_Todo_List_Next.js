@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { pingDb } from "@/lib/todo-repo";
+import { pingDb } from "@/lib/book-repo";
 
 export const dynamic = "force-dynamic";
 

@@ -1,14 +1,13 @@
 {
-  "name": "todo-list",
+  "name": "bookshop",
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "dev": "next dev -H 0.0.0.0 -p 3001",
     "build": "next build",
-    "start": "next start -H 0.0.0.0 -p 3000",
+    "start": "next start -H 0.0.0.0 -p 3001",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "node scripts/migrate.mjs",
-    "test:e2e": "node scripts/e2e.mjs"
+    "db:migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
     "next": "^15.1.0",

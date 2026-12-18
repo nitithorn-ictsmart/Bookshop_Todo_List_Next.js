@@ -4,9 +4,9 @@
 # Idempotent. Does NOT touch Default Web Site / C:\inetpub\wwwroot.
 param(
   [string]$ArrMsi = "",
-  [int]$Port = 8080,
-  [string]$SiteName = "TodoList",
-  [string]$SiteDir = "C:\inetpub\todo-list"
+  [int]$Port = 8081,
+  [string]$SiteName = "Bookshop",
+  [string]$SiteDir = "C:\inetpub\bookshop"
 )
 $ErrorActionPreference = "Stop"
 
@@ -48,20 +48,20 @@ if (-not (& $appcmd list site /name:$SiteName)) {
   & $appcmd set app "$SiteName/" /applicationPool:$SiteName | Out-Host
 } else { Write-Host "  site already exists" }
 & $appcmd start site /name:$SiteName | Out-Host
-if (-not (Get-NetFirewallRule -DisplayName "TodoList IIS $Port" -ErrorAction SilentlyContinue)) {
-  New-NetFirewallRule -DisplayName "TodoList IIS $Port" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow | Out-Null
+if (-not (Get-NetFirewallRule -DisplayName "Bookshop IIS $Port" -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName "Bookshop IIS $Port" -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow | Out-Null
 }
 
-Write-Host "[6/6] Scheduled task: run Next.js at startup (127.0.0.1:3000)"
+Write-Host "[6/6] Scheduled task: run Next.js at startup (127.0.0.1:3001)"
 $node = (Get-Command node.exe).Source
 $next = Join-Path $repo "node_modules\next\dist\bin\next"
-$action   = New-ScheduledTaskAction -Execute $node -Argument "`"$next`" start -H 127.0.0.1 -p 3000" -WorkingDirectory $repo
+$action   = New-ScheduledTaskAction -Execute $node -Argument "`"$next`" start -H 127.0.0.1 -p 3001" -WorkingDirectory $repo
 $trigger  = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
 $princ    = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-Register-ScheduledTask -TaskName "TodoList-Next" -Action $action -Trigger $trigger -Settings $settings -Principal $princ -Force | Out-Null
-Stop-ScheduledTask -TaskName "TodoList-Next" -ErrorAction SilentlyContinue
-Start-ScheduledTask -TaskName "TodoList-Next"
+Register-ScheduledTask -TaskName "Bookshop-Next" -Action $action -Trigger $trigger -Settings $settings -Principal $princ -Force | Out-Null
+Stop-ScheduledTask -TaskName "Bookshop-Next" -ErrorAction SilentlyContinue
+Start-ScheduledTask -TaskName "Bookshop-Next"
 
 Write-Host ""
 Write-Host "DONE. Open http://192.168.100.98:$Port"

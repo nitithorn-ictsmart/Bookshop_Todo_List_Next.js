@@ -1,0 +1,406 @@
+{
+  "info": {
+    "name": "Bookshop API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"db up\", () => pm.expect(pm.response.json().db).to.eql(\"up\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "1. GET หนังสือทั้งหมด",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Content-Type เป็น JSON\", () => pm.response.to.have.header(\"Content-Type\", /application/json/));",
+              "pm.test(\"มี 12 เล่ม\", () => pm.expect(pm.response.json()).to.have.lengthOf(12));",
+              "pm.test(\"ทุกเล่มมี isbn/title/author/publisher/publish_year\", () => { const d = pm.response.json(); (Array.isArray(d) ? d : [d]).forEach(b => pm.expect(b).to.have.all.keys(\"isbn\",\"title\",\"author\",\"publisher\",\"publish_year\")); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. GET ตาม ISBN (พบ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Content-Type เป็น JSON\", () => pm.response.to.have.header(\"Content-Type\", /application/json/));",
+              "pm.test(\"ทุกเล่มมี isbn/title/author/publisher/publish_year\", () => { const d = pm.response.json(); (Array.isArray(d) ? d : [d]).forEach(b => pm.expect(b).to.have.all.keys(\"isbn\",\"title\",\"author\",\"publisher\",\"publish_year\")); });",
+              "pm.test(\"ได้เล่มที่ถูกต้อง\", () => { const b = pm.response.json(); pm.expect(b.isbn).to.eql(\"9786161000042\"); pm.expect(b.title).to.eql(\"Learning TypeScript the Easy Way\"); pm.expect(b.publish_year).to.eql(2019); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/9786161000042",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "9786161000042"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2.1 GET ตาม ISBN (ใส่ขีด)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"isbn คืนเป็นตัวเลขล้วน\", () => pm.expect(pm.response.json().isbn).to.eql(\"9786161000042\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/978-616-1000-04-2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "978-616-1000-04-2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2.2 GET ISBN ไม่มีในระบบ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"มี error\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/9786169999990",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "9786169999990"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2.3 GET ISBN รูปแบบผิด",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/abc123",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "abc123"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. GET ตามผู้แต่ง (3 เล่ม)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Content-Type เป็น JSON\", () => pm.response.to.have.header(\"Content-Type\", /application/json/));",
+              "pm.test(\"3 เล่ม ผู้แต่งเดียวกันทั้งหมด\", () => { const d = pm.response.json(); pm.expect(d).to.have.lengthOf(3); d.forEach(b => pm.expect(b.author).to.eql(\"Anna Brooks\")); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?author=Anna Brooks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "Anna Brooks"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3.1 GET ผู้แต่งภาษาไทย",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ 3 เล่ม\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.lengthOf(3); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?author=สมชาย",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "สมชาย"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3.2 GET ผู้แต่งที่ไม่มี",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ array ว่าง\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?author=ไม่มีคนนี้",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "ไม่มีคนนี้"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. GET ตามสำนักพิมพ์ (3 เล่ม)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"3 เล่ม ของ Greenleaf Press\", () => { const d = pm.response.json(); pm.expect(d).to.have.lengthOf(3); d.forEach(b => pm.expect(b.publisher).to.eql(\"Greenleaf Press\")); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?publisher=Greenleaf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "publisher",
+              "value": "Greenleaf"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4.1 GET ผู้แต่ง + สำนักพิมพ์ พร้อมกัน",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"2 เล่ม\", () => pm.expect(pm.response.json()).to.have.lengthOf(2));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?author=Anna&publisher=Greenleaf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": "Anna"
+            },
+            {
+              "key": "publisher",
+              "value": "Greenleaf"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4.2 GET author ว่าง",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?author=",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "author",
+              "value": ""
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://192.168.100.88:8081"
+    }
+  ]
+}

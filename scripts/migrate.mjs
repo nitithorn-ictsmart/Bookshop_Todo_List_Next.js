@@ -10,7 +10,9 @@ if (!url) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sql = readFileSync(join(here, "..", "db", "schema.sql"), "utf8");
+const sql = ["schema.sql", "seed.sql"]
+  .map((f) => readFileSync(join(here, "..", "db", f), "utf8"))
+  .join("\n");
 
 const client = new pg.Client({ connectionString: url });
 try {

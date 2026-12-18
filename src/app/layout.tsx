@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "To Do List",
-  description: "Todo List CRUD (Next.js + PostgreSQL)",
+  title: "Bookshop",
+  description: "Bookshop API (Next.js + PostgreSQL)",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
