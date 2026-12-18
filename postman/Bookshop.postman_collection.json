@@ -531,6 +531,146 @@
           ]
         }
       }
+    },
+    {
+      "name": "6. GET ตามปี year=2019 (2 เล่ม)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ 2 เล่ม ปี 2019\", () => { pm.response.to.have.status(200); const d = pm.response.json(); pm.expect(d).to.have.lengthOf(2); d.forEach(b => pm.expect(b.publish_year).to.eql(2019)); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?year=2019",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "2019"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6.1 GET ปีที่ไม่มีหนังสือ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ array ว่าง\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?year=1999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "1999"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6.2 GET ปีรูปแบบผิด",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?year=abc",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "abc"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6.3 GET ปี + ผู้แต่ง พร้อมกัน",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"1 เล่ม\", () => { const d = pm.response.json(); pm.expect(d).to.have.lengthOf(1); pm.expect(d[0].title).to.eql(\"Learning TypeScript the Easy Way\"); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?year=2019&author=Anna",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "2019"
+            },
+            {
+              "key": "author",
+              "value": "Anna"
+            }
+          ]
+        }
+      }
     }
   ],
   "variable": [

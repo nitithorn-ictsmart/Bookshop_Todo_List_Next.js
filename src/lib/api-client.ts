@@ -24,6 +24,7 @@ export const api = {
     if (filter.author) qs.set("author", filter.author);
     if (filter.publisher) qs.set("publisher", filter.publisher);
     if (filter.q) qs.set("q", filter.q);
+    if (filter.year !== undefined) qs.set("year", String(filter.year));
     const s = qs.toString();
     return request<Book[]>(`/api/books${s ? `?${s}` : ""}`);
   },

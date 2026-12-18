@@ -23,5 +23,11 @@ export function parseFilter(params: URLSearchParams): Result<BookFilter> {
       return { ok: false, error: `${key} must be at most ${FILTER_MAX} characters` };
     out[key] = t;
   }
+  const y = params.get("year");
+  if (y !== null) {
+    const t = y.trim();
+    if (!/^\d{4}$/.test(t)) return { ok: false, error: "year must be a 4-digit year" };
+    out.year = Number(t);
+  }
   return { ok: true, value: out };
 }

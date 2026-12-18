@@ -8,7 +8,11 @@ const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function listBooks(filter: BookFilter = {}): Promise<Book[]> {
   const where: string[] = [];
-  const params: string[] = [];
+  const params: (string | number)[] = [];
+  if (filter.year !== undefined) {
+    params.push(filter.year);
+    where.push(`publish_year = $${params.length}`);
+  }
   if (filter.author) {
     params.push(like(filter.author));
     where.push(`author ILIKE $${params.length}`);
