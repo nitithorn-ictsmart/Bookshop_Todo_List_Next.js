@@ -62,6 +62,7 @@ To_do_list/
 └─ deploy/
    ├─ nginx-todo.conf            Ubuntu
    ├─ iis-web.config             Windows (URL Rewrite + ARR)
+   ├─ setup-iis.ps1              Windows (admin): ARR + IIS site พอร์ต 8080 + task รัน Next.js
    ├─ setup-ubuntu.sh            Ubuntu: ติดตั้งครั้งแรก (แพ็กเกจ, DB, nginx, ufw, pm2)
    └─ deploy.sh                  Ubuntu: pull → ci → migrate → build → pm2 reload
 ```
@@ -84,7 +85,7 @@ To_do_list/
 | ตัวแปร | ใช้ที่ | ความหมาย |
 |---|---|---|
 | `DATABASE_URL` | Ubuntu | connection string PostgreSQL |
-| `CORS_ALLOWED_ORIGINS` | Ubuntu | origin ที่เรียก API ได้ เช่น `http://192.168.100.98,http://192.168.100.88` |
+| `CORS_ALLOWED_ORIGINS` | Ubuntu | origin ที่เรียก API ได้ เช่น `http://192.168.100.98,http://192.168.100.98:8080,http://192.168.100.88` |
 | `NEXT_PUBLIC_API_BASE_URL` | Frontend | ว่าง = same-origin (Ubuntu); Windows dev = `http://192.168.100.88` |
 
 - ใช้ `.env.local` (Windows) / `.env.production` (Ubuntu) — **ห้าม commit** ไฟล์ `.env*` ยกเว้น `.env.example`
@@ -156,11 +157,21 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 ### 7.4 Windows dev (IIS)
 
-- เครื่อง Windows นี้: IIS รันอยู่, URL Rewrite ติดตั้งแล้ว, **ARR ยังไม่ได้ติดตั้ง** (ต้องใช้สิทธิ์ admin)
-- ติดตั้ง ARR → IIS Manager → server → Application Request Routing Cache → Server Proxy Settings → Enable proxy
-- วาง `deploy/iis-web.config` เป็น `web.config` ในโฟลเดอร์ของ site (เช่น `C:\inetpub\wwwroot`) แล้วรัน Next.js ที่ :3000 บน Windows (`npm run dev` หรือ `npm run build && npm start`)
-- เปิดผ่าน `http://192.168.100.98` (origin นี้อยู่ใน `CORS_ALLOWED_ORIGINS` แล้ว) — ถ้าเปิดผ่าน `http://localhost:3000` จะโดน CORS ปฏิเสธ ต้องเพิ่ม origin นั้นบน Ubuntu ก่อน
-- `.env.local`: `NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88` (เปลี่ยนแล้วต้อง build ใหม่) และ origin ของ Windows ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu
+**ห้ามวาง rule proxy แบบ catch-all ใน Default Web Site (`C:\inetpub\wwwroot`)** — พอร์ต 80 ของเครื่อง Windows มีเว็บอื่นอยู่ (lcms, visitor_monitor, web_socket, …) จะพังหมด จึงใช้ **IIS site แยก "TodoList" พอร์ต 8080** โฟลเดอร์ `C:\inetpub\todo-list`
+
+- สถานะเครื่อง Windows นี้: IIS รันอยู่, URL Rewrite ติดตั้งแล้ว, ARR ต้องติดตั้ง (ต้องใช้สิทธิ์ admin)
+- ตั้งค่าทั้งหมดในครั้งเดียว: เปิด PowerShell **แบบ Administrator** แล้วรัน
+  ```powershell
+  cd D:\Project\Next.js\To_do_list
+  powershell -ExecutionPolicy Bypass -File deploy\setup-iis.ps1 -ArrMsi <path ของ requestRouter_amd64.msi>
+  ```
+  (ถ้ายังไม่มีไฟล์ ARR ให้โหลด ARR 3.0 จาก Microsoft: `https://download.microsoft.com/download/E/9/8/E9849D6A-020E-47E4-9FD0-A023E99B54EB/requestRouter_amd64.msi` — สคริปต์ตรวจลายเซ็น Microsoft ให้)
+- สคริปต์ทำ: ติดตั้ง ARR → Enable proxy → สร้าง site + app pool พอร์ต 8080 → วาง `web.config` (proxy ไป `127.0.0.1:3000`) → เปิด firewall 8080 → สร้าง Scheduled Task `TodoList-Next` รัน `next start` ตอนเปิดเครื่อง
+- ก่อนรัน: `npm run build` บน Windows โดยมี `.env.local` (`NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88`)
+- เปิดใช้ที่ `http://192.168.100.98:8080` (origin นี้ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu — ใส่แล้ว)
+- เปิดผ่าน `http://localhost:3000` จะโดน CORS ปฏิเสธ ถ้าต้องใช้ให้เพิ่ม origin นั้นบน Ubuntu
+
+> **เปลี่ยน `.env.production` บน Ubuntu:** รัน `bash deploy/deploy.sh` (ลบ + สตาร์ต pm2 ใหม่เพื่อรับ env ใหม่) — `pm2 reload --update-env` ไม่ทับ env เดิม ห้ามพึ่ง
 
 ## 8. Convention สำหรับ Claude
 
@@ -185,5 +196,5 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] pm2 startup ตอนบูต (ข้อ 7.2.2) — ทดสอบรีบูตแล้ว แอปขึ้นเอง (2026-12-18)
 - [ ] ตรวจ/แก้เครือข่าย VM (การ์ดมี error/drop ทำให้ดาวน์โหลดช้า)
 - [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
-- [ ] IIS บน Windows: ติดตั้ง ARR (URL Rewrite มีแล้ว), เปิด Enable proxy, วาง `deploy/iis-web.config`
+- [ ] IIS บน Windows: รัน `deploy\setup-iis.ps1` แบบ admin (สคริปต์พร้อมแล้ว, Ubuntu เพิ่ม CORS 8080 แล้ว)
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx

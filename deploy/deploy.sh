@@ -20,10 +20,9 @@ mkdir -p .next/standalone/.next
 rm -rf .next/standalone/.next/static
 cp -r .next/static .next/standalone/.next/static
 
-if pm2 describe todo-list >/dev/null 2>&1; then
-  pm2 reload ecosystem.config.cjs --update-env
-else
-  pm2 start ecosystem.config.cjs
-fi
+# ลบแล้วสตาร์ตใหม่ เพื่อให้ได้ env ใหม่จาก .env.production เสมอ
+# (pm2 reload --update-env ไม่ทับ env เดิมที่ pm2 จำไว้ — เคยทำให้ CORS ไม่อัปเดต)
+pm2 delete todo-list >/dev/null 2>&1 || true
+pm2 start ecosystem.config.cjs
 pm2 save
 echo "deploy เสร็จ — ตรวจ: curl http://localhost/api/health"

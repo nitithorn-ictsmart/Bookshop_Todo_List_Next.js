@@ -47,7 +47,7 @@ SQL
   umask 077
   cat > .env.production <<EOF
 DATABASE_URL=postgresql://${DB_USER}:${DB_PASS}@localhost:5432/${DB_NAME}
-CORS_ALLOWED_ORIGINS=http://${WINDOWS_IP},http://${SERVER_IP}
+CORS_ALLOWED_ORIGINS=http://${WINDOWS_IP},http://${WINDOWS_IP}:8080,http://${SERVER_IP}
 NEXT_PUBLIC_API_BASE_URL=
 EOF
   echo "สร้าง .env.production แล้ว (สิทธิ์ 600)"
