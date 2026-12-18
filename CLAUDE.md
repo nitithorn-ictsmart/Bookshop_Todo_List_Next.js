@@ -127,7 +127,12 @@ bash deploy/setup-ubuntu.sh
 
 ### 7.2.1 ถ้า npm บน Ubuntu ช้า / ETIMEDOUT
 
-เครือข่ายของ VM เคยช้ามาก (~15 KB/s, การ์ด `enp0s3` มี error/drop) ทำให้ `npm ci` timeout แก้ชั่วคราวโดยไม่เปลี่ยนค่าถาวร:
+**สาเหตุที่เคยเจอ (แก้แล้ว 2026-12-18):** VM ใช้ Bridged Adapter (การ์ดจำลอง e1000) บน Realtek ของ Windows host ที่เปิด **RSC (Receive Segment Coalescing)** — host รวมแพ็กเก็ตเป็นเฟรมใหญ่เกิน MTU, VM ทิ้ง (`rx_long_length_errors`) ทำให้ดาวน์โหลดเหลือ ~9 KB/s (หลังแก้ ~11 MB/s)
+- ตรวจบน VM: `ethtool -S enp0s3 | grep rx_long_length_errors` (ต้องไม่เพิ่มตอนดาวน์โหลด)
+- แก้บน Windows (PowerShell แบบ Administrator): `Disable-NetAdapterRsc -Name "Ethernet"` (ตรวจ: `Get-NetAdapterRsc -Name "Ethernet"` → `IPv4Enabled False`)
+- ถ้า Windows อัปเดต/เปลี่ยนไดรเวอร์แล้วอาการกลับมา ให้ตรวจค่านี้ก่อน; ทางเลือกอื่น: เปลี่ยน Adapter Type ของ VM เป็น virtio-net
+
+ถ้าเครือข่ายยังช้าด้วยสาเหตุอื่น ใช้ mirror ชั่วคราวโดยไม่เปลี่ยนค่าถาวร:
 
 ```bash
 cd ~/todo-list
@@ -194,7 +199,7 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`)
 - [x] รัน setup-ubuntu.sh บน Ubuntu, nginx + pm2 ทำงาน
 - [x] pm2 startup ตอนบูต (ข้อ 7.2.2) — ทดสอบรีบูตแล้ว แอปขึ้นเอง (2026-12-18)
-- [ ] ตรวจ/แก้เครือข่าย VM (การ์ดมี error/drop ทำให้ดาวน์โหลดช้า)
+- [x] เครือข่าย VM: แก้แล้วโดยปิด RSC บน Windows host (ข้อ 7.2.1) — ดาวน์โหลด ~9 KB/s → ~11 MB/s
 - [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
 - [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
