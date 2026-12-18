@@ -9,4 +9,5 @@ export interface Book {
 export interface BookFilter {
   author?: string;
   publisher?: string;
+  q?: string; // ค้นรวม: title / author / publisher / isbn (OR)
 }

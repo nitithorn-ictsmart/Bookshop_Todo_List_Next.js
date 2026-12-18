@@ -11,17 +11,13 @@ export default function BookList() {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [author, setAuthor] = useState("");
-  const [publisher, setPublisher] = useState("");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let stale = false;
     const t = setTimeout(async () => {
       try {
-        const data = await api.list({
-          author: author.trim() || undefined,
-          publisher: publisher.trim() || undefined,
-        });
+        const data = await api.list({ q: query.trim() || undefined });
         if (!stale) {
           setBooks(data);
           setError(null);
@@ -36,22 +32,16 @@ export default function BookList() {
       stale = true;
       clearTimeout(t);
     };
-  }, [author, publisher]);
+  }, [query]);
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 rounded-xl bg-white p-4 shadow-sm sm:grid-cols-2">
+      <div className="rounded-xl bg-white p-4 shadow-sm">
         <input
           className={input}
-          placeholder="ค้นหาผู้แต่ง"
-          value={author}
-          onChange={(e) => setAuthor(e.target.value)}
-        />
-        <input
-          className={input}
-          placeholder="ค้นหาสำนักพิมพ์"
-          value={publisher}
-          onChange={(e) => setPublisher(e.target.value)}
+          placeholder="ค้นหา ชื่อหนังสือ / ผู้แต่ง / สำนักพิมพ์ / ISBN"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
         />
       </div>
 

@@ -14,7 +14,7 @@ export function parseIsbn(raw: string): string | null {
 
 export function parseFilter(params: URLSearchParams): Result<BookFilter> {
   const out: BookFilter = {};
-  for (const key of ["author", "publisher"] as const) {
+  for (const key of ["author", "publisher", "q"] as const) {
     const v = params.get(key);
     if (v === null) continue;
     const t = v.trim();

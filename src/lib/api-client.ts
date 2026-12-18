@@ -23,6 +23,7 @@ export const api = {
     const qs = new URLSearchParams();
     if (filter.author) qs.set("author", filter.author);
     if (filter.publisher) qs.set("publisher", filter.publisher);
+    if (filter.q) qs.set("q", filter.q);
     const s = qs.toString();
     return request<Book[]>(`/api/books${s ? `?${s}` : ""}`);
   },

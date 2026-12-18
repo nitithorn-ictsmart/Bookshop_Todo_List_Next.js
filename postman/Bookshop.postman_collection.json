@@ -395,6 +395,142 @@
           ]
         }
       }
+    },
+    {
+      "name": "5. GET ค้นรวม q=anna (ผู้แต่ง)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ 3 เล่ม\", () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.have.lengthOf(3); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=anna",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "anna"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5.1 GET ค้นรวม q=northwind (สำนักพิมพ์)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"3 เล่ม\", () => pm.expect(pm.response.json()).to.have.lengthOf(3));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=northwind",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "northwind"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5.2 GET ค้นรวม q=postgresql (ชื่อหนังสือ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"1 เล่ม\", () => pm.expect(pm.response.json()).to.have.lengthOf(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=postgresql",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "postgresql"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5.3 GET ค้นรวม q=9786161000042 (ISBN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"1 เล่ม ISBN ตรง\", () => { const d = pm.response.json(); pm.expect(d).to.have.lengthOf(1); pm.expect(d[0].isbn).to.eql(\"9786161000042\"); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=9786161000042",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "9786161000042"
+            }
+          ]
+        }
+      }
     }
   ],
   "variable": [

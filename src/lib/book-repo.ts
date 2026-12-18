@@ -17,6 +17,13 @@ export async function listBooks(filter: BookFilter = {}): Promise<Book[]> {
     params.push(like(filter.publisher));
     where.push(`publisher ILIKE $${params.length}`);
   }
+  if (filter.q) {
+    params.push(like(filter.q));
+    const n = params.length;
+    where.push(
+      `(title ILIKE $${n} OR author ILIKE $${n} OR publisher ILIKE $${n} OR isbn LIKE $${n})`,
+    );
+  }
   const { rows } = await getPool().query<Book>(
     `SELECT ${COLUMNS} FROM books
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
