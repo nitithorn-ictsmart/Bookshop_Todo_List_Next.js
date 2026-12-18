@@ -62,6 +62,7 @@ To_do_list/
 └─ deploy/
    ├─ nginx-todo.conf            Ubuntu
    ├─ iis-web.config             Windows (URL Rewrite + ARR)
+   ├─ setup-ubuntu.sh            Ubuntu: ติดตั้งครั้งแรก (แพ็กเกจ, DB, nginx, ufw, pm2)
    └─ deploy.sh                  Ubuntu: pull → ci → migrate → build → pm2 reload
 ```
 
@@ -102,17 +103,40 @@ npm run db:migrate     # สร้าง/อัปเดตตาราง (ต�
 
 ## 7. Deploy (Windows → GitHub → Ubuntu)
 
+Repo: `https://github.com/nitithorn-ictsmart/Todo_list_Next.js` (branch `main`)
+
+### 7.1 ตั้งค่า Ubuntu ครั้งแรก (192.168.100.88)
+
+```bash
+# ใช้ user ปกติที่มี sudo (ไม่ใช่ root)
+git clone https://github.com/nitithorn-ictsmart/Todo_list_Next.js.git ~/todo-list
+cd ~/todo-list
+bash deploy/setup-ubuntu.sh
+```
+
+`deploy/setup-ubuntu.sh` (รันซ้ำได้) ทำตามลำดับ: ติดตั้ง nginx / PostgreSQL / Node 22 / pm2 / ufw → สร้าง DB `todo_db` + user `todo_user` พร้อมสุ่มรหัสผ่านแล้วเขียน `.env.production` (สิทธิ์ 600) → ติดตั้ง nginx site → เปิด ufw เฉพาะ SSH + HTTP → `deploy.sh` → `pm2 startup` + `pm2 save`
+- ถ้า IP ต่างจากค่าเริ่มต้น: `SERVER_IP=... WINDOWS_IP=... bash deploy/setup-ubuntu.sh`
+- ถ้า repo เป็น private ต้องตั้ง credential / deploy key บน Ubuntu ก่อน clone
+- ไม่เปิดพอร์ต 5432 และ 3000 (Next.js ฟัง 127.0.0.1 เท่านั้น)
+
+### 7.2 Deploy รอบถัดไป
+
 1. Windows: `git push origin main`
-2. Ubuntu: `bash deploy/deploy.sh` (git pull → npm ci → migrate → build → `pm2 reload`; pm2 รัน `.next/standalone/server.js` และ deploy.sh copy `public/` + `.next/static` เข้า standalone ให้)
-3. nginx (ครั้งแรก):
-   ```bash
-   sudo apt install nginx
-   sudo cp deploy/nginx-todo.conf /etc/nginx/sites-available/todo
-   sudo ln -s /etc/nginx/sites-available/todo /etc/nginx/sites-enabled/todo
-   sudo nginx -t && sudo systemctl reload nginx
-   sudo ufw allow 'Nginx HTTP'
-   ```
-4. ตรวจ: `curl http://192.168.100.88/api/health`
+2. Ubuntu: `cd ~/todo-list && bash deploy/deploy.sh` (git pull → npm ci → migrate → build → copy `public/` + `.next/static` เข้า standalone → pm2 reload)
+
+### 7.3 ตรวจสอบ
+
+```bash
+curl http://192.168.100.88/api/health      # {"status":"ok","api":"up","db":"up"}
+pm2 status && pm2 logs todo-list --lines 50
+sudo nginx -t && sudo systemctl status nginx
+sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1 เท่านั้น
+```
+
+### 7.4 Windows dev (IIS)
+
+- ติดตั้ง IIS + URL Rewrite + ARR → เปิด Enable proxy → วาง `deploy/iis-web.config`
+- `.env.local`: `NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88` (เปลี่ยนแล้วต้อง build ใหม่) และ origin ของ Windows ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu
 
 ## 8. Convention สำหรับ Claude
 
@@ -132,5 +156,6 @@ npm run db:migrate     # สร้าง/อัปเดตตาราง (ต�
 - [x] วางแผนสถาปัตยกรรมและโครงสร้างไฟล์
 - [x] สร้างโค้ดโปรเจคทั้งหมด (typecheck + build ผ่านบน Windows)
 - [ ] ทดสอบกับ PostgreSQL บน Ubuntu
-- [ ] ตั้งค่า nginx / IIS / pm2
+- [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`) — ยังไม่ได้รันจริง
+- [ ] รัน setup-ubuntu.sh บน Ubuntu และตรวจ nginx / pm2
 - [ ] IIS บน Windows: ติดตั้ง URL Rewrite + ARR, เปิด Enable proxy, วาง `deploy/iis-web.config`
