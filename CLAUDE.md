@@ -191,10 +191,10 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] วางแผนสถาปัตยกรรมและโครงสร้างไฟล์
 - [x] สร้างโค้ดโปรเจคทั้งหมด (typecheck + build ผ่านบน Windows)
 - [x] ทดสอบกับ PostgreSQL บน Ubuntu (2026-12-18: deploy สำเร็จ, health ok, CRUD + ภาษาไทยผ่าน, CORS ผ่าน)
-- [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`) — ยังไม่ได้รันจริง
+- [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`)
 - [x] รัน setup-ubuntu.sh บน Ubuntu, nginx + pm2 ทำงาน
 - [x] pm2 startup ตอนบูต (ข้อ 7.2.2) — ทดสอบรีบูตแล้ว แอปขึ้นเอง (2026-12-18)
 - [ ] ตรวจ/แก้เครือข่าย VM (การ์ดมี error/drop ทำให้ดาวน์โหลดช้า)
 - [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
-- [ ] IIS บน Windows: รัน `deploy\setup-iis.ps1` แบบ admin (สคริปต์พร้อมแล้ว, Ubuntu เพิ่ม CORS 8080 แล้ว)
+- [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
