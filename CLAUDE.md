@@ -48,7 +48,7 @@ Bookshop_To_do_list/
 ├─ scripts/migrate.mjs           รัน schema.sql + seed.sql
 ├─ src/
 │  ├─ app/
-│  │  ├─ layout.tsx, page.tsx, globals.css
+│  │  ├─ layout.tsx, page.tsx, globals.css, icon.svg
 │  │  └─ api/
 │  │     ├─ books/route.ts       GET (list + filter ?author= &publisher=)
 │  │     ├─ books/[isbn]/route.ts GET ตาม ISBN
@@ -231,6 +231,6 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - [x] IIS site `Bookshop` :8081 บน Windows รันแล้ว (หน้าเว็บตอบ 200) และยืนยันในเบราว์เซอร์แล้วว่าเห็น 12 เล่ม
 - [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
 - [ ] ยังไม่ได้รัน Postman collection ในโปรแกรม Postman จริง (ทุกเคสยิงด้วย curl ผ่านแล้ว)
-- [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404)
+- [x] ไอคอนเว็บ `src/app/icon.svg` (แก้ favicon 404)
 - [ ] API ไม่มีระบบล็อกอิน (พอสำหรับ lab ภายใน)
 - [ ] ภาพ `Todo_List.jpg` เป็นของโปรเจคเดิม (และยังเขียน Apache)
