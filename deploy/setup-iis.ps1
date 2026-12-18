@@ -15,7 +15,7 @@ if (-not $isAdmin) { throw "Run this script as Administrator." }
 
 $repo    = Split-Path -Parent $PSScriptRoot
 $appcmd  = Join-Path $env:windir "System32\inetsrv\appcmd.exe"
-$arrDll  = Join-Path $env:windir "System32\inetsrv\requestRouter.dll"
+$arrDll  = Join-Path $env:ProgramFiles "IIS\Application Request Routing\requestRouter.dll"
 $rewrite = Join-Path $env:windir "System32\inetsrv\rewrite.dll"
 
 Write-Host "[1/6] Check URL Rewrite"
@@ -29,7 +29,7 @@ if (-not (Test-Path $arrDll)) {
   $log = Join-Path $env:TEMP "arr-install.log"
   $p = Start-Process msiexec.exe -ArgumentList "/i `"$ArrMsi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
   if ($p.ExitCode -notin 0,3010) { throw "ARR install failed (exit $($p.ExitCode)). See $log" }
-  if (-not (Test-Path $arrDll)) { throw "ARR installed but requestRouter.dll not found." }
+  if (-not (Test-Path $arrDll)) { throw "ARR installed but requestRouter.dll not found at $arrDll" }
 } else { Write-Host "  ARR already installed" }
 
 Write-Host "[3/6] Enable ARR proxy (server level)"

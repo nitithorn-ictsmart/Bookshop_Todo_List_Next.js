@@ -159,7 +159,7 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 
 **ห้ามวาง rule proxy แบบ catch-all ใน Default Web Site (`C:\inetpub\wwwroot`)** — พอร์ต 80 ของเครื่อง Windows มีเว็บอื่นอยู่ (lcms, visitor_monitor, web_socket, …) จะพังหมด จึงใช้ **IIS site แยก "TodoList" พอร์ต 8080** โฟลเดอร์ `C:\inetpub\todo-list`
 
-- สถานะเครื่อง Windows นี้: IIS รันอยู่, URL Rewrite ติดตั้งแล้ว, ARR ต้องติดตั้ง (ต้องใช้สิทธิ์ admin)
+- สถานะเครื่อง Windows นี้: IIS รันอยู่, URL Rewrite และ ARR 3.0 ติดตั้งแล้ว (ARR อยู่ที่ `C:\Program Files\IIS\Application Request Routing\` ไม่ใช่ System32)
 - ตั้งค่าทั้งหมดในครั้งเดียว: เปิด PowerShell **แบบ Administrator** แล้วรัน
   ```powershell
   cd D:\Project\Next.js\To_do_list
