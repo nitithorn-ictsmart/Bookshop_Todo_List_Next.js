@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authorization ของ Bookshop API</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569; --line: #e2e8f0;
+    --accent: #4f46e5; --accent-soft: #eef2ff; --ok: #166534; --ok-bg: #dcfce7;
+    --warn: #92400e; --warn-bg: #fef3c7; --bad: #991b1b; --bad-bg: #fee2e2; --code-bg: #0f172a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --card: #111a2e; --text: #e5e7eb; --muted: #94a3b8; --line: #243049;
+      --accent: #818cf8; --accent-soft: #1e2547; --ok: #86efac; --ok-bg: #12301f;
+      --warn: #fcd34d; --warn-bg: #33270b; --bad: #fca5a5; --bad-bg: #3a1414; --code-bg: #070c17;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); line-height: 1.7;
+    font-family: "Segoe UI", "Noto Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 1.9rem; }
+  header p { margin: 0; color: var(--muted); }
+  nav {
+    position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+    margin: 20px -20px 8px; padding: 10px 20px; display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  nav a {
+    text-decoration: none; color: var(--accent); background: var(--accent-soft);
+    padding: 4px 12px; border-radius: 999px; font-size: .9rem;
+  }
+  h2 { margin: 44px 0 8px; font-size: 1.5rem; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+  h3 { margin: 28px 0 8px; font-size: 1.15rem; }
+  p { margin: 8px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0; }
+  .scroll { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 640px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { background: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  tr.hl td { background: var(--accent-soft); }
+  code { font-family: Consolas, "Cascadia Code", monospace; font-size: .88em; background: var(--accent-soft); padding: 1px 6px; border-radius: 5px; }
+  pre {
+    background: var(--code-bg); color: #e2e8f0; padding: 14px 16px; border-radius: 12px; overflow-x: auto;
+    font-family: Consolas, "Cascadia Code", monospace; font-size: .87rem; line-height: 1.55; margin: 12px 0;
+  }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .ok { background: var(--ok-bg); color: var(--ok); }
+  .warn { background: var(--warn-bg); color: var(--warn); }
+  .bad { background: var(--bad-bg); color: var(--bad); }
+  .note { border-left: 4px solid var(--warn); background: var(--warn-bg); color: var(--text); padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  .good { border-left: 4px solid var(--ok); background: var(--ok-bg); color: var(--text); padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 4px 0; }
+  footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
+  @media print {
+    nav { display: none; }
+    body { background: #fff; color: #000; }
+    .scroll { overflow: visible; }
+    table { min-width: 0; font-size: .8rem; }
+    h2 { break-after: avoid; }
+    tr, .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Authorization ของ Bookshop API</h1>
+  <p>สรุปสิ่งที่ทำไปแล้ว และเปรียบเทียบทุกวิธีเพื่อใช้ตัดสินใจต่อยอด · อัปเดตล่าสุด 2026-12-18 (ถอดการจำกัด IP ออก เหลือ API Key) · รายละเอียดการตั้งค่าอื่น ๆ ดู <code>CLAUDE.md</code></p>
+</header>
+
+<nav>
+  <a href="#part1">1. สิ่งที่ทำไปแล้ว</a>
+  <a href="#goal">เป้าหมาย</a>
+  <a href="#chosen">วิธีที่เลือก</a>
+  <a href="#why">เหตุผล</a>
+  <a href="#usage">วิธีใช้</a>
+  <a href="#tests">ผลทดสอบ</a>
+  <a href="#limits">ข้อจำกัด</a>
+  <a href="#part2">2. เปรียบเทียบ</a>
+  <a href="#single">วิธีเดี่ยว</a>
+  <a href="#combo">ชุดผสม</a>
+  <a href="#when">ควรขยับเมื่อไหร่</a>
+</nav>
+
+<!-- ===================== ส่วนที่ 1 ===================== -->
+<h2 id="part1">ส่วนที่ 1: สิ่งที่ทำไปแล้ว</h2>
+
+<h3 id="goal">1.1 เป้าหมาย</h3>
+<p><strong>Postman (หรือโปรแกรมอื่น) บนเครื่องอื่นต้องยิง API ไม่ได้</strong> แม้จะรู้ URL ขณะที่หน้าเว็บของระบบยังใช้งานได้ตามปกติ</p>
+<p>ก่อนทำ API ไม่ตรวจอะไรเลย ใครเข้าถึงเครือข่ายได้ก็ดึงข้อมูลได้</p>
+
+<h3 id="chosen">1.2 วิธีที่ใช้อยู่: &quot;API Key + หน้าเว็บ render ฝั่งเซิร์ฟเวอร์&quot; (วิธี A)</h3>
+<div class="note"><strong>ประวัติการเปลี่ยนแปลง:</strong> เดิมใช้ชุดผสม A + C (เพิ่มการจำกัด IP ที่ nginx) แล้ว <strong>ถอดการจำกัด IP ออกตามที่ผู้ใช้ขอ</strong> ตอนนี้ด่านป้องกันเหลือ <strong>API Key อย่างเดียว</strong> เครื่องไหนในเครือข่ายก็เข้าถึงพอร์ต 8081 ได้ แต่ต้องมี key ถึงจะดึงข้อมูลจาก API ได้</div>
+
+<pre><code> ทุกเครื่องในเครือข่าย ──►  nginx :8081 (Ubuntu)  ──►  Next.js :3001
+                                                      ├─ /api/*    ตรวจ X-API-Key (ไม่มี/ผิด = 401)
+ Postman (ต้องแนบ X-API-Key) ───────────────────────► │
+ เบราว์เซอร์ ──────────────────────────────────────► └─ หน้าเว็บ  render ฝั่งเซิร์ฟเวอร์
+                                                          (เบราว์เซอร์ไม่เรียก API เอง จึงไม่ต้องถือ key)</code></pre>
+
+<div class="scroll"><table>
+  <thead><tr><th>ชั้น</th><th>ทำที่ไหน</th><th>ทำอะไร</th></tr></thead>
+  <tbody>
+    <tr><td>API Key</td><td><code>src/middleware.ts</code></td><td>ทุก <code>/api/*</code> ต้องมี header <code>X-API-Key</code> ตรงกับ <code>API_KEYS</code> ไม่ตรง = 401 (ยกเว้น <code>/api/health</code> และ preflight <code>OPTIONS</code>) ไม่ตั้ง <code>API_KEYS</code> = ปฏิเสธทุกคำขอ (fail closed) เปรียบเทียบแบบเวลาคงที่</td></tr>
+    <tr><td>หน้าเว็บฝั่งเซิร์ฟเวอร์</td><td><code>src/app/page.tsx</code>, <code>src/lib/books-source.ts</code></td><td>เบราว์เซอร์ไม่เรียก <code>/api/*</code> เลย จึงไม่ต้องถือ key (Ubuntu query DB ตรง, Windows เรียก API ของ Ubuntu ด้วย key ที่เก็บฝั่งเซิร์ฟเวอร์)</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="why">1.3 เหตุผลที่เลือก</h3>
+<ul>
+  <li><strong>ตรงเป้าหมาย:</strong> Postman ที่ไม่มี key ยิง API ไม่ได้ (401) ส่วนใครที่ได้ key ไปก็ใช้ได้จากเครื่องไหนก็ได้ ไม่ต้องมาขอเพิ่ม IP</li>
+  <li><strong>ดูแลง่ายกว่า:</strong> ไม่ต้องแก้ไฟล์ nginx และรัน <code>sudo</code> ทุกครั้งที่มีเครื่องใหม่ (เหตุผลที่ถอดการจำกัด IP ออก)</li>
+  <li><strong>งานพอเหมาะ:</strong> ไม่ต้องมีตาราง users หรือหน้า login เหมาะกับ lab ภายในที่ API เป็นแบบอ่านอย่างเดียว</li>
+  <li><strong>key ไม่รั่วจากหน้าเว็บ:</strong> ถ้าฝัง key ใน <code>NEXT_PUBLIC_*</code> ใครกด F12 ก็เห็นแล้วเอาไปใส่ Postman ได้ การ render ฝั่งเซิร์ฟเวอร์จึงจำเป็น</li>
+  <li><strong>ต่อยอดได้:</strong> แต่ละชั้นแยกอิสระ เพิ่ม HTTPS หรือ login ภายหลังได้โดยไม่ต้องรื้อของเดิม</li>
+</ul>
+
+<h3 id="usage">1.4 วิธีใช้</h3>
+
+<p><strong>ยิง API (Postman / curl)</strong></p>
+<pre><code>GET http://192.168.100.88:8081/api/books
+Header: X-API-Key: &lt;key&gt;</code></pre>
+<ul>
+  <li>Import <code>postman/Bookshop.postman_collection.json</code> แล้วตั้งตัวแปร collection <code>apiKey</code> (collection แนบ header ให้ทุก request) มีเคสทดสอบ 401 ในหมายเลข 8, 8.1, 8.2</li>
+  <li>ผลที่ได้: ไม่มี/ผิด key = <code>401 {"error":"unauthorized"}</code> · key ถูก = 200 (หรือ 400/404 ตามปกติ)</li>
+</ul>
+
+<p><strong>ที่เก็บ key (ห้าม commit)</strong></p>
+<div class="scroll"><table>
+  <thead><tr><th>ที่ไหน</th><th>ตัวแปร</th></tr></thead>
+  <tbody>
+    <tr><td>Ubuntu <code>~/bookshop/.env.production</code></td><td><code>API_KEYS=&lt;key&gt;</code> (ใส่หลาย key คั่น <code>,</code> ได้)</td></tr>
+    <tr><td>Windows <code>.env.local</code></td><td><code>UPSTREAM_API_URL=http://192.168.100.88:8081</code>, <code>UPSTREAM_API_KEY=&lt;key&gt;</code> (ไม่ขึ้นต้น <code>NEXT_PUBLIC_</code>)</td></tr>
+  </tbody>
+</table></div>
+
+<p><strong>ให้เครื่องอื่นใช้ได้:</strong> ส่ง key ให้เจ้าของเครื่อง (อย่างปลอดภัย) แล้วให้ตั้ง Postman: Authorization → <em>API Key</em> → Key <code>X-API-Key</code>, Value = key, Add to = Header และใช้ URL <code>http://192.168.100.88:8081/api/...</code> ไม่ต้องแก้ค่าใดบนเซิร์ฟเวอร์</p>
+
+<p><strong>เปลี่ยน/หมุนเวียน key (เช่น key รั่ว)</strong></p>
+<ol>
+  <li>สร้างใหม่: <code>openssl rand -hex 32</code></li>
+  <li>Ubuntu: ใส่ใน <code>API_KEYS</code> (ช่วงเปลี่ยนใส่ key เก่า+ใหม่คั่น <code>,</code>) แล้ว <code>bash deploy/deploy.sh</code></li>
+  <li>Windows: แก้ <code>UPSTREAM_API_KEY</code> แล้ว <code>npm run build</code> และ restart task <code>Bookshop-Next</code></li>
+  <li>แจก key ใหม่ให้ผู้ใช้ Postman แล้วลบ key เก่าออกจาก <code>API_KEYS</code> และ deploy อีกรอบ</li>
+</ol>
+
+<h3 id="tests">1.5 ผลการทดสอบ (2026-12-18)</h3>
+<div class="scroll"><table>
+  <thead><tr><th>ทดสอบ</th><th>ผล</th></tr></thead>
+  <tbody>
+    <tr><td><code>/api/health</code> ไม่มี key</td><td><span class="tag ok">200</span></td></tr>
+    <tr><td><code>/api/books</code> ไม่มี key / key ผิด</td><td><span class="tag ok">401</span></td></tr>
+    <tr><td><code>/api/books/:isbn</code> ไม่มี key</td><td><span class="tag ok">401</span> (ไม่บอกว่ามีหนังสือหรือไม่)</td></tr>
+    <tr><td>ใช้ key ถูก (books, ISBN, <code>?q=</code>, <code>?year=</code>)</td><td><span class="tag ok">200</span></td></tr>
+    <tr><td>ค่า key ใน HTML หน้าเว็บ (Ubuntu และ Windows)</td><td><span class="tag ok">0 ครั้ง</span></td></tr>
+    <tr><td>หน้าเว็บ Ubuntu และ Windows</td><td><span class="tag ok">ขึ้น 12 เล่ม ค้นหาได้</span></td></tr>
+    <tr><td>To Do List เดิม</td><td><span class="tag ok">ไม่ถูกกระทบ</span></td></tr>
+    <tr><td>Postman (เครื่อง Windows) ใส่ key ถูก</td><td><span class="tag ok">200</span></td></tr>
+  </tbody>
+</table></div>
+
+<div class="note"><strong>ยังไม่ได้ยืนยัน:</strong> การรัน Postman collection ทั้งชุด (24 เคส) ในโปรแกรม Postman จริง (ยิงทุกเคสด้วย curl ผ่านแล้ว)</div>
+
+<h3 id="limits">1.6 ข้อจำกัด</h3>
+<div class="scroll"><table>
+  <thead><tr><th>ข้อจำกัด</th><th>ผลกระทบ</th><th>ทางแก้</th></tr></thead>
+  <tbody>
+    <tr><td>หน้าเว็บไม่ต้อง login</td><td>ใครในเครือข่ายเปิดดูข้อมูลบนหน้าเว็บได้ (และ scrape HTML ได้)</td><td>เพิ่ม login (วิธี B)</td></tr>
+    <tr><td><strong>ไม่มีด่าน IP</strong></td><td>key เป็นด่านเดียว key รั่ว = ใครในเครือข่ายก็ยิง API ได้ทันที</td><td>หมุนเวียน key ทันทีเมื่อสงสัยว่ารั่ว / เพิ่มจำกัด IP กลับ (วิธี C)</td></tr>
+    <tr><td>ทุกคนใช้ key ร่วมกัน</td><td>ไม่รู้ว่าใครเรียก เพิกถอนเป็นรายคนไม่ได้</td><td>แยก key ต่อผู้ใช้ หรือใช้ JWT</td></tr>
+    <tr><td>ยังเป็น HTTP</td><td>key วิ่งเป็นข้อความธรรมดา ดักฟังในเครือข่ายได้</td><td>ทำ HTTPS (ชุดที่ 4)</td></tr>
+    <tr><td>key อยู่ในไฟล์ env</td><td>ใครมีสิทธิ์อ่านไฟล์บนเครื่องได้ key</td><td>จำกัดสิทธิ์ไฟล์ (600 แล้วบน Ubuntu)</td></tr>
+  </tbody>
+</table></div>
+
+<!-- ===================== ส่วนที่ 2 ===================== -->
+<h2 id="part2">ส่วนที่ 2: เปรียบเทียบทุกวิธี</h2>
+
+<h3 id="single">2.1 วิธีเดี่ยว</h3>
+<div class="scroll"><table>
+  <thead><tr><th></th><th>วิธี</th><th>หลักการ</th><th>ข้อดี</th><th>ข้อเสีย</th><th>เหมาะกับ</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td><strong>API Key + หน้าเว็บ SSR</strong></td><td>header <code>X-API-Key</code> ตรวจที่แอป; เบราว์เซอร์ไม่เรียก API เอง</td><td>ง่าย ไม่ต้องมีตาราง user; key ไม่ถึงเบราว์เซอร์; Postman ที่ไม่มี key ได้ 401</td><td>หน้าเว็บยังเปิดได้โดยไม่ login; key ร่วมกัน แยกตัวบุคคลไม่ได้; key รั่วต้องเปลี่ยนแล้ว deploy; ช่องค้นหาทำงานผ่าน URL</td><td>lab/ระบบภายใน ต้องกัน API จากคนนอก</td></tr>
+    <tr><td>B</td><td><strong>Login + JWT / session cookie</strong></td><td>ผู้ใช้ login ได้ token แนบทุกคำขอ (มีวันหมดอายุ)</td><td>รู้ว่าใครเรียก; เพิกถอนรายคน; แยกสิทธิ์ (role); ล็อกหน้าเว็บได้จริง</td><td>งานเยอะสุด (ตาราง users, hash รหัสผ่าน, หน้า login, token หมดอายุ/refresh); Postman ต้อง login ก่อน; ต้องดูแลความปลอดภัยรหัสผ่านเอง</td><td>มีผู้ใช้จริงหลายคน หรือจะเพิ่ม POST/PATCH/DELETE</td></tr>
+    <tr><td>C</td><td><strong>จำกัด IP ที่ nginx</strong></td><td><code>allow &lt;IP&gt;; deny all;</code></td><td>ตั้งค่า 2-3 บรรทัด ไม่แก้โค้ด; เครื่องนอกรายการถูกปฏิเสธทันที (403)</td><td>ผู้ใช้ทุกคนต้องมี IP ในรายการ; ใครใช้เครื่องที่อนุญาตก็ยิงได้; IP เปลี่ยนแล้วพัง; ไม่ใช่การยืนยันตัวตน</td><td>ใช้เสริม / เครื่องน้อยและ IP คงที่</td></tr>
+    <tr><td>D</td><td><strong>Basic Auth ที่ nginx</strong></td><td>nginx ถามรหัสผ่านก่อนเข้าถึงทุกอย่าง</td><td>ไม่แก้โค้ด; ล็อกทั้งเว็บและ API ในครั้งเดียว; ตั้งค่าเร็ว</td><td>เบราว์เซอร์เด้งหน้าต่างรหัสผ่าน (ปรับหน้าตาไม่ได้); รหัสผ่านร่วมกัน; HTTP เห็นรหัสผ่านได้; Windows ที่เรียกข้ามเครื่องต้องจัดการ credential เพิ่ม</td><td>ปกป้องชั่วคราวให้เร็วที่สุด</td></tr>
+    <tr><td>E</td><td><strong>API Key + proxy ของ Next.js</strong></td><td>เบราว์เซอร์เรียก route ของ Next.js ที่เติม key ให้</td><td>แก้น้อย; ช่องค้นหาพิมพ์สดเหมือนเดิม</td><td><strong>ป้องกันไม่จริง</strong> เพราะ route proxy เปิดสาธารณะ ใครยิงผ่านมันจาก Postman ได้ (เช็ก Origin ก็ปลอมได้)</td><td><span class="tag bad">ไม่แนะนำ</span></td></tr>
+    <tr><td>F</td><td><strong>mTLS</strong> (ใบรับรองฝั่งไคลเอนต์)</td><td>เฉพาะเครื่องที่มีใบรับรองเชื่อมต่อได้</td><td>แข็งแรงมาก ปลอมยาก</td><td>ต้องออก/แจก/ต่ออายุใบรับรอง; ตั้ง Postman/เบราว์เซอร์ยุ่ง; เกินความจำเป็นสำหรับ lab</td><td>ระบบ service-to-service ที่ความปลอดภัยสูง</td></tr>
+  </tbody>
+</table></div>
+<p>อื่น ๆ ที่เคยพิจารณา: <strong>OAuth2/OIDC</strong> (ใช้ Keycloak/Azure AD ทำ SSO องค์กร: ดีถ้ามี identity provider อยู่แล้ว แต่ตั้งค่าซับซ้อนเกินความจำเป็นตอนนี้)</p>
+
+<h3 id="combo">2.2 ชุดผสม</h3>
+<div class="scroll"><table>
+  <thead><tr><th>ชุด</th><th>ส่วนประกอบ</th><th>งาน</th><th>กัน Postman เครื่องอื่น</th><th>แยกตัวผู้ใช้</th><th>ล็อกหน้าเว็บ</th><th>กันดักฟัง</th><th>ข้อดี</th><th>ข้อเสีย</th></tr></thead>
+  <tbody>
+    <tr><td><strong>1 (เคยใช้)</strong></td><td>A + C</td><td>ปานกลาง</td><td><span class="tag ok">ดีมาก</span></td><td>ไม่</td><td>ไม่</td><td>ไม่</td><td>key รั่วก็ยังเข้าไม่ได้ถ้า IP ไม่อยู่ในรายการ; ไม่ต้องมีระบบ user</td><td>ต้องดูแลรายการ IP; หน้าเว็บไม่ต้อง login</td></tr>
+    <tr class="hl"><td><strong>ใช้อยู่ตอนนี้</strong></td><td>A เดี่ยว (ถอด C ออกจากชุด 1)</td><td>ต่ำ-ปานกลาง</td><td><span class="tag warn">ดี</span> (ผู้ไม่มี key ถูกปฏิเสธ)</td><td>ไม่</td><td>ไม่</td><td>ไม่</td><td>ดูแลง่ายที่สุด ไม่ต้องแก้ nginx เมื่อมีเครื่องใหม่; ไม่ต้องมีระบบ user</td><td>key เป็นด่านเดียว key รั่วแล้วเข้าได้จากทุกเครื่องในเครือข่าย; เห็น key ได้บน HTTP</td></tr>
+    <tr><td><strong>2</strong></td><td>A + B</td><td>สูง</td><td><span class="tag ok">ดีมาก</span></td><td>ได้</td><td>ได้</td><td>ไม่</td><td>คนใช้ login, เครื่อง/Postman ใช้ key; เพิกถอนทีละอย่างได้</td><td>งานเยอะสุด ดูแลสองระบบ</td></tr>
+    <tr><td><strong>3</strong></td><td>C + D</td><td>ต่ำ</td><td><span class="tag warn">ดี</span></td><td>ไม่</td><td>ได้</td><td>ไม่</td><td>ทำเสร็จในไม่กี่นาที ไม่แก้โค้ด</td><td>รหัสผ่านร่วมกัน หน้าต่างรหัสผ่านของเบราว์เซอร์; เห็นรหัสผ่านได้บน HTTP</td></tr>
+    <tr><td><strong>4</strong></td><td>A + C + HTTPS</td><td>ปานกลาง-สูง</td><td><span class="tag ok">ดีมาก</span></td><td>ไม่</td><td>ไม่</td><td>ได้</td><td>key/ข้อมูลไม่วิ่งเป็นข้อความธรรมดา</td><td>ต้องจัดการใบรับรอง (self-signed มีคำเตือน ต้องแก้ CORS/<code>baseUrl</code> เป็น https)</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="when">2.3 ควรขยับเมื่อไหร่</h3>
+<ul>
+  <li><strong>มีผู้ใช้หลายคน / ต้องรู้ว่าใครเรียก / จะเพิ่ม POST, PATCH, DELETE</strong> → ชุด 2 (เพิ่ม login + JWT)</li>
+  <li><strong>ข้อมูลเริ่มสำคัญ / ใช้นอกวง LAN</strong> → ชุด 4 (เพิ่ม HTTPS) ก่อนอย่างอื่น</li>
+  <li><strong>ต้องการแค่ปกป้องชั่วคราวระหว่างพัฒนา</strong> → ชุด 3</li>
+  <li><strong>ต้องการกันเครื่องนอกรายการอีกชั้น</strong> → เพิ่มวิธี C (จำกัด IP) กลับมา (ชุด 1)</li>
+  <li><strong>ถ้าไม่มีอะไรเปลี่ยน</strong> → วิธี A เดี่ยวพอสำหรับ lab ภายในที่ API เป็นแบบอ่านอย่างเดียว</li>
+</ul>
+
+<h3>2.4 ลำดับต่อยอดที่แนะนำ</h3>
+<ol>
+  <li>รัน Postman collection จริงทั้งชุด (ปิดงานค้าง)</li>
+  <li>เพิ่ม <strong>HTTPS</strong> ที่ nginx (ปิดช่องดักฟัง key) — สำคัญขึ้นเมื่อ key เป็นด่านเดียว</li>
+  <li>เมื่อมีผู้ใช้จริง: เพิ่ม <strong>login + JWT</strong> แล้วแยก key ตามผู้ใช้/ระบบ</li>
+  <li>(ตัวเลือก) ถ้าต้องการอีกชั้น: เพิ่ม <strong>จำกัด IP</strong> กลับมาที่ nginx</li>
+</ol>
+
+<footer>เอกสารนี้ไม่มีค่า API Key จริง มีเพียงชื่อตัวแปรและตำแหน่งที่เก็บ</footer>
+</div>
+</body>
+</html>

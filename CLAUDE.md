@@ -89,11 +89,11 @@ Bookshop_To_do_list/
 ตาราง `books`: `isbn` (CHAR 13 ตัวเลขล้วน, PK), `title` (≤200), `author`, `publisher`, `publish_year`
 ข้อมูลตัวอย่าง 12 เล่ม (ชื่อ/ผู้แต่งสมมติ): ผู้แต่ง 4 คน คนละ 3 เล่ม (สมชาย ใจดี, Anna Brooks, วิภาวดี รุ่งเรือง, Daniel Reed) สำนักพิมพ์ 4 แห่ง แห่งละ 3 เล่ม (ดอกหญ้า, ใบไม้, Greenleaf Press, Northwind Books)
 
-### ความปลอดภัย (ชุด 1: API Key + SSR + จำกัด IP)
-1. **nginx (Ubuntu)** `deploy/nginx-bookshop.conf` อนุญาตเฉพาะ IP ที่ระบุ (`127.0.0.1`, `192.168.100.88`, `192.168.100.98`) เครื่องอื่นได้ 403 ทั้งหน้าเว็บและ API — เพิ่มเครื่องใหม่โดยเพิ่มบรรทัด `allow` แล้ว `sudo nginx -t && sudo systemctl reload nginx`
+### ความปลอดภัย (API Key + หน้าเว็บ SSR; ไม่จำกัด IP) — สรุปและเปรียบเทียบทุกวิธีดู `docs/AUTHORIZATION.html`
+1. **nginx (Ubuntu)** `deploy/nginx-bookshop.conf` ไม่จำกัด IP (เคยจำกัดแล้วถอดออก 2026-12-18 ตามที่ผู้ใช้ขอ) — เครื่องไหนในเครือข่ายก็เข้าถึงพอร์ต 8081 ได้ ด่านป้องกันจึงเหลือ API Key อย่างเดียว
 2. **แอป** `src/middleware.ts` ตรวจ `X-API-Key` เทียบกับ `API_KEYS` (หลาย key คั่น `,` เพื่อหมุนเวียน) ไม่ตั้ง `API_KEYS` = ปฏิเสธทุกคำขอ
 3. **หน้าเว็บ render ฝั่งเซิร์ฟเวอร์:** เบราว์เซอร์ไม่เรียก `/api/*` เลย (key จึงไม่ถึงเบราว์เซอร์) — Ubuntu query DB ตรง, Windows เรียก API ของ Ubuntu ด้วย `UPSTREAM_API_URL` + `UPSTREAM_API_KEY` (ใน `.env.local`, ห้ามใช้ชื่อ `NEXT_PUBLIC_*`)
-- ข้อจำกัด: หน้าเว็บไม่ต้อง login (ใครผ่านด่าน IP ก็เปิดดูได้) / ทุกคนใช้ key ร่วมกัน / ยังเป็น HTTP (key วิ่งเป็นข้อความธรรมดาในเครือข่าย — ถ้าจะแก้ ต้องทำ HTTPS)
+- ข้อจำกัด: หน้าเว็บไม่ต้อง login (ใครในเครือข่ายก็เปิดดูได้) / ไม่มีด่าน IP — key รั่วแปลว่าใครในเครือข่ายก็ยิง API ได้ / ทุกคนใช้ key ร่วมกัน / ยังเป็น HTTP (key วิ่งเป็นข้อความธรรมดาในเครือข่าย — ถ้าจะแก้ ต้องทำ HTTPS)
 - key รั่ว: สร้างใหม่ `openssl rand -hex 32` ใส่ `API_KEYS` (อาจใส่ key เก่า+ใหม่คั่น `,` ช่วงเปลี่ยน) บน Ubuntu แล้ว `bash deploy/deploy.sh` และแก้ `UPSTREAM_API_KEY` บน Windows แล้ว build + restart task
 
 ### ทดสอบด้วย Postman
@@ -139,7 +139,7 @@ npm run db:migrate     # สร้าง/อัปเดตตาราง (ต�
 > | nginx site | `todo` | **`bookshop`** |
 > | IIS site / task / โฟลเดอร์ | `TodoList` / `TodoList-Next` | **`Bookshop` / `Bookshop-Next` / `C:\inetpub\bookshop`** |
 >
-> `.env.production` ของ Bookshop ต้องมี `API_KEYS` (setup-ubuntu.sh สุ่มให้) และ nginx site ของ Bookshop จำกัด IP (ดูข้อ 4)
+> `.env.production` ของ Bookshop ต้องมี `API_KEYS` (setup-ubuntu.sh สุ่มให้)
 
 Repo: `https://github.com/nitithorn-ictsmart/Bookshop_Todo_List_Next.js` (branch `main`) — `origin` ในเครื่องชี้ไปที่นี่แล้ว แต่ต้องสร้าง repo ว่างบน GitHub ก่อน push ครั้งแรก
 
@@ -210,7 +210,7 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
   (ถ้ายังไม่มีไฟล์ ARR ให้โหลด ARR 3.0 จาก Microsoft: `https://download.microsoft.com/download/E/9/8/E9849D6A-020E-47E4-9FD0-A023E99B54EB/requestRouter_amd64.msi` — สคริปต์ตรวจลายเซ็น Microsoft ให้)
 - สคริปต์ทำ: ติดตั้ง ARR → Enable proxy → สร้าง site + app pool พอร์ต 8081 → วาง `web.config` (proxy ไป `127.0.0.1:3001`) → เปิด firewall 8081 → สร้าง Scheduled Task `Bookshop-Next` รัน `next start` ตอนเปิดเครื่อง
 - ก่อนรัน: `.env.local` ต้องมี `UPSTREAM_API_URL=http://192.168.100.88:8081` และ `UPSTREAM_API_KEY=<key>` แล้ว `npm run build`
-- เปิดใช้ที่ `http://192.168.100.98:8081` (Windows ต้องอยู่ใน allowlist ของ nginx บน Ubuntu — อยู่แล้ว)
+- เปิดใช้ที่ `http://192.168.100.98:8081`
 
 > **เปลี่ยน `.env.production` บน Ubuntu:** รัน `bash deploy/deploy.sh` (ลบ + สตาร์ต pm2 ใหม่เพื่อรับ env ใหม่) — `pm2 reload --update-env` ไม่ทับ env เดิม ห้ามพึ่ง
 
@@ -246,6 +246,6 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
 - [ ] ยังไม่ได้รัน Postman collection ในโปรแกรม Postman จริง (ทุกเคสยิงด้วย curl ผ่านแล้ว)
 - [x] ไอคอนเว็บ `src/app/icon.svg` (แก้ favicon 404)
-- [x] API Key + หน้าเว็บ SSR + จำกัด IP ที่ nginx (ชุด 1) — โค้ดและ key เสร็จ; nginx allowlist ต้องใช้ sudo บน Ubuntu
+- [x] API Key + หน้าเว็บ SSR (2026-12-18) — เคยเพิ่มจำกัด IP ที่ nginx แล้วถอดออกตามที่ผู้ใช้ขอ เหลือ API Key เป็นด่านเดียว
 - [ ] ยังไม่มีระบบ login ผู้ใช้ / HTTPS (ทางเลือกต่อยอด: JWT + ตาราง users, ใบรับรองที่ nginx)
 - [ ] ภาพ `Todo_List.jpg` เป็นของโปรเจคเดิม (และยังเขียน Apache)
