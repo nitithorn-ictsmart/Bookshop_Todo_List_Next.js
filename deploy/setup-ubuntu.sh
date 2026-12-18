@@ -48,11 +48,15 @@ SQL
   cat > .env.production <<EOF
 DATABASE_URL=postgresql://${DB_USER}:${DB_PASS}@localhost:5432/${DB_NAME}
 CORS_ALLOWED_ORIGINS=http://${WINDOWS_IP},http://${WINDOWS_IP}:8081,http://${SERVER_IP},http://${SERVER_IP}:8081
-NEXT_PUBLIC_API_BASE_URL=
+API_KEYS=$(openssl rand -hex 32)
 EOF
   echo "สร้าง .env.production แล้ว (สิทธิ์ 600)"
 else
   echo "มี .env.production อยู่แล้ว — ข้าม (ไม่เปลี่ยนรหัสผ่านเดิม)"
+  if ! grep -q '^API_KEYS=' .env.production; then
+    echo "API_KEYS=$(openssl rand -hex 32)" >> .env.production
+    echo "เพิ่ม API_KEYS ใน .env.production แล้ว"
+  fi
 fi
 
 echo "==> 5/7 ตั้งค่า nginx"

@@ -6,7 +6,7 @@
 
 โปรเจค Bookshop (API ดึงข้อมูลหนังสือ แบบอ่านอย่างเดียว) ต่อยอดจากโปรเจค To Do List เขียนด้วย **Next.js 15 (App Router) + TypeScript + Tailwind CSS v4** ใช้แอปเดียวที่มีทั้งหน้าเว็บและ API (Route Handlers) เก็บข้อมูลใน **PostgreSQL**
 
-> ภาพ flow วาด Frontend กับ API แยกกล่อง แต่ในโค้ดเป็น Next.js แอปเดียว (build เดียว deploy เดียว) ส่วน "Frontend บน Windows" คือรัน Next.js ตัวเดียวกันบน Windows แล้วชี้ API ไป Ubuntu ผ่าน `NEXT_PUBLIC_API_BASE_URL`
+> ภาพ flow วาด Frontend กับ API แยกกล่อง แต่ในโค้ดเป็น Next.js แอปเดียว (build เดียว deploy เดียว) ส่วน "Frontend บน Windows" คือรัน Next.js ตัวเดียวกันบน Windows แล้วชี้ API ไป Ubuntu ผ่าน `UPSTREAM_API_URL` + `UPSTREAM_API_KEY` (ฝั่งเซิร์ฟเวอร์)
 > ภาพ `Todo_List.jpg` ยังเขียนว่า Apache — ของจริงใช้ nginx (ควรแก้ภาพให้ตรง)
 
 ## 2. สถาปัตยกรรม / Flow (ตามภาพ)
@@ -27,7 +27,7 @@ Windows 192.168.100.98 (เครื่อง dev)
                           └─ PostgreSQL (localhost:5432)
 ```
 
-- **Windows (dev):** เขียนโค้ด, รัน Frontend ผ่าน IIS แล้วเรียก API บน Ubuntu ข้ามเครื่อง (ต้องมี CORS)
+- **Windows (dev):** เขียนโค้ด, รัน Frontend ผ่าน IIS แล้วฝั่งเซิร์ฟเวอร์ของ Windows เรียก API บน Ubuntu ข้ามเครื่องพร้อม API Key (เบราว์เซอร์ไม่เรียก API เอง)
 - **GitHub:** ทางเดียวที่โค้ดไปถึง Ubuntu (Windows push → Ubuntu pull) ห้ามแก้โค้ดบน Ubuntu ตรง ๆ
 - **Ubuntu (server):** nginx เป็น reverse proxy หน้า Next.js, Next.js ให้บริการทั้ง Frontend และ API, ต่อ PostgreSQL ในเครื่อง
 - **ไม่ใช้ Apache** — เปลี่ยนเป็น **nginx** แล้ว
@@ -53,13 +53,14 @@ Bookshop_To_do_list/
 │  │     ├─ books/route.ts       GET (list + filter ?author= &publisher=)
 │  │     ├─ books/[isbn]/route.ts GET ตาม ISBN
 │  │     └─ health/route.ts      ตรวจ API + DB
-│  ├─ components/BookList.tsx    UI (client component) ช่องค้นหาเดียว (q)
+│  ├─ components/BookList.tsx    แสดงรายการ (Server Component)
+│  ├─ components/SearchBox.tsx   ช่องค้นหาเดียว (client) เปลี่ยน URL ?q=
 │  ├─ lib/
 │  │  ├─ db.ts                   pg Pool (ตัวเดียวต่อ process)
 │  │  ├─ book-repo.ts            SQL ทั้งหมดอยู่ที่นี่
 │  │  ├─ validation.ts           ตรวจ input
-│  │  └─ api-client.ts           fetch ฝั่ง Frontend (ใช้ NEXT_PUBLIC_API_BASE_URL)
-│  ├─ middleware.ts              CORS สำหรับ /api/*
+│  │  └─ books-source.ts         ดึงข้อมูลให้หน้าเว็บฝั่งเซิร์ฟเวอร์ (Ubuntu = DB ตรง, Windows = เรียก API Ubuntu พร้อม key)
+│  ├─ middleware.ts              ตรวจ API Key (X-API-Key) + CORS สำหรับ /api/*
 │  └─ types/book.ts
 └─ deploy/
    ├─ nginx-bookshop.conf         Ubuntu (พอร์ต 8081)
@@ -70,6 +71,8 @@ Bookshop_To_do_list/
 ```
 
 ## 4. API (อ่านอย่างเดียว ตอบ JSON)
+
+**ทุก endpoint ยกเว้น `/api/health` ต้องแนบ header `X-API-Key: <key>`** ไม่มี/ผิด = `401 {"error":"unauthorized"}` (key อยู่ใน `API_KEYS` ของ `.env.production` บน Ubuntu)
 
 | Method | Path | หน้าที่ | Status |
 |---|---|---|---|
@@ -86,19 +89,28 @@ Bookshop_To_do_list/
 ตาราง `books`: `isbn` (CHAR 13 ตัวเลขล้วน, PK), `title` (≤200), `author`, `publisher`, `publish_year`
 ข้อมูลตัวอย่าง 12 เล่ม (ชื่อ/ผู้แต่งสมมติ): ผู้แต่ง 4 คน คนละ 3 เล่ม (สมชาย ใจดี, Anna Brooks, วิภาวดี รุ่งเรือง, Daniel Reed) สำนักพิมพ์ 4 แห่ง แห่งละ 3 เล่ม (ดอกหญ้า, ใบไม้, Greenleaf Press, Northwind Books)
 
+### ความปลอดภัย (ชุด 1: API Key + SSR + จำกัด IP)
+1. **nginx (Ubuntu)** `deploy/nginx-bookshop.conf` อนุญาตเฉพาะ IP ที่ระบุ (`127.0.0.1`, `192.168.100.88`, `192.168.100.98`) เครื่องอื่นได้ 403 ทั้งหน้าเว็บและ API — เพิ่มเครื่องใหม่โดยเพิ่มบรรทัด `allow` แล้ว `sudo nginx -t && sudo systemctl reload nginx`
+2. **แอป** `src/middleware.ts` ตรวจ `X-API-Key` เทียบกับ `API_KEYS` (หลาย key คั่น `,` เพื่อหมุนเวียน) ไม่ตั้ง `API_KEYS` = ปฏิเสธทุกคำขอ
+3. **หน้าเว็บ render ฝั่งเซิร์ฟเวอร์:** เบราว์เซอร์ไม่เรียก `/api/*` เลย (key จึงไม่ถึงเบราว์เซอร์) — Ubuntu query DB ตรง, Windows เรียก API ของ Ubuntu ด้วย `UPSTREAM_API_URL` + `UPSTREAM_API_KEY` (ใน `.env.local`, ห้ามใช้ชื่อ `NEXT_PUBLIC_*`)
+- ข้อจำกัด: หน้าเว็บไม่ต้อง login (ใครผ่านด่าน IP ก็เปิดดูได้) / ทุกคนใช้ key ร่วมกัน / ยังเป็น HTTP (key วิ่งเป็นข้อความธรรมดาในเครือข่าย — ถ้าจะแก้ ต้องทำ HTTPS)
+- key รั่ว: สร้างใหม่ `openssl rand -hex 32` ใส่ `API_KEYS` (อาจใส่ key เก่า+ใหม่คั่น `,` ช่วงเปลี่ยน) บน Ubuntu แล้ว `bash deploy/deploy.sh` และแก้ `UPSTREAM_API_KEY` บน Windows แล้ว build + restart task
+
 ### ทดสอบด้วย Postman
-Import `postman/Bookshop.postman_collection.json` (ตัวแปร `baseUrl` ค่าเริ่มต้น `http://192.168.100.88:8081`; ทดสอบ dev ในเครื่องเปลี่ยนเป็น `http://localhost:3001`) แล้วกด Run collection — มี test script ตรวจ status/โครงสร้าง/จำนวนเล่มให้ทุก request
+Import `postman/Bookshop.postman_collection.json` แล้ว**ตั้งตัวแปร `apiKey`** (ค่าเดียวกับ `UPSTREAM_API_KEY` ใน `.env.local`; collection แนบ header ให้ทุก request เอง) (ตัวแปร `baseUrl` ค่าเริ่มต้น `http://192.168.100.88:8081`; ทดสอบ dev ในเครื่องเปลี่ยนเป็น `http://localhost:3001`) แล้วกด Run collection — มี test script ตรวจ status/โครงสร้าง/จำนวนเล่มให้ทุก request
 
 ## 5. Environment variables
 
 | ตัวแปร | ใช้ที่ | ความหมาย |
 |---|---|---|
 | `DATABASE_URL` | Ubuntu | connection string PostgreSQL |
-| `CORS_ALLOWED_ORIGINS` | Ubuntu | origin ที่เรียก API ได้ เช่น `http://192.168.100.98,http://192.168.100.98:8081,http://192.168.100.88,http://192.168.100.88:8081` |
-| `NEXT_PUBLIC_API_BASE_URL` | Frontend | ว่าง = same-origin (Ubuntu); Windows dev = `http://192.168.100.88:8081` |
+| `API_KEYS` | Ubuntu | API Key ที่ยอมรับ (คั่น `,` ได้) — ไม่ตั้ง = ปฏิเสธทุกคำขอ `/api/*` (ยกเว้น health) |
+| `UPSTREAM_API_URL` | Windows (server) | `http://192.168.100.88:8081` — Windows render หน้าเว็บแล้วเรียก API ที่นี่ / Ubuntu ไม่ตั้ง (ใช้ DB ตรง) |
+| `UPSTREAM_API_KEY` | Windows (server) | key ที่ใช้เรียก API ของ Ubuntu (ไม่ขึ้นต้น `NEXT_PUBLIC_` จึงไม่รั่วไปเบราว์เซอร์) |
+| `CORS_ALLOWED_ORIGINS` | Ubuntu | (เหลือไว้ใช้กรณีมีเว็บอื่นเรียก API ข้าม origin — หน้าเว็บของโปรเจคนี้ไม่ได้เรียกข้ามแล้ว) |
 
 - ใช้ `.env.local` (Windows) / `.env.production` (Ubuntu) — **ห้าม commit** ไฟล์ `.env*` ยกเว้น `.env.example`
-- `NEXT_PUBLIC_*` ถูกฝังตอน build ถ้าเปลี่ยนต้อง build ใหม่
+- `UPSTREAM_*` อ่านตอนรัน (ฝั่งเซิร์ฟเวอร์) แต่เปลี่ยนแล้วต้อง restart task; หน้าเว็บ Windows ใช้ `NEXT_PUBLIC_*` ไม่ได้อีกแล้ว (เลิกใช้ `NEXT_PUBLIC_API_BASE_URL`)
 
 ## 6. คำสั่งที่ใช้บ่อย
 
@@ -127,7 +139,7 @@ npm run db:migrate     # สร้าง/อัปเดตตาราง (ต�
 > | nginx site | `todo` | **`bookshop`** |
 > | IIS site / task / โฟลเดอร์ | `TodoList` / `TodoList-Next` | **`Bookshop` / `Bookshop-Next` / `C:\inetpub\bookshop`** |
 >
-> `.env.production` ของ Bookshop ต้องมี origin `:8081` ใน `CORS_ALLOWED_ORIGINS` (setup-ubuntu.sh ใส่ให้แล้ว)
+> `.env.production` ของ Bookshop ต้องมี `API_KEYS` (setup-ubuntu.sh สุ่มให้) และ nginx site ของ Bookshop จำกัด IP (ดูข้อ 4)
 
 Repo: `https://github.com/nitithorn-ictsmart/Bookshop_Todo_List_Next.js` (branch `main`) — `origin` ในเครื่องชี้ไปที่นี่แล้ว แต่ต้องสร้าง repo ว่างบน GitHub ก่อน push ครั้งแรก
 
@@ -197,16 +209,15 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
   ```
   (ถ้ายังไม่มีไฟล์ ARR ให้โหลด ARR 3.0 จาก Microsoft: `https://download.microsoft.com/download/E/9/8/E9849D6A-020E-47E4-9FD0-A023E99B54EB/requestRouter_amd64.msi` — สคริปต์ตรวจลายเซ็น Microsoft ให้)
 - สคริปต์ทำ: ติดตั้ง ARR → Enable proxy → สร้าง site + app pool พอร์ต 8081 → วาง `web.config` (proxy ไป `127.0.0.1:3001`) → เปิด firewall 8081 → สร้าง Scheduled Task `Bookshop-Next` รัน `next start` ตอนเปิดเครื่อง
-- ก่อนรัน: `npm run build` บน Windows โดยมี `.env.local` (`NEXT_PUBLIC_API_BASE_URL=http://192.168.100.88:8081`)
-- เปิดใช้ที่ `http://192.168.100.98:8081` (origin นี้ต้องอยู่ใน `CORS_ALLOWED_ORIGINS` บน Ubuntu — ใส่แล้ว)
-- เปิดผ่าน `http://localhost:3001` จะโดน CORS ปฏิเสธ ถ้าต้องใช้ให้เพิ่ม origin นั้นบน Ubuntu
+- ก่อนรัน: `.env.local` ต้องมี `UPSTREAM_API_URL=http://192.168.100.88:8081` และ `UPSTREAM_API_KEY=<key>` แล้ว `npm run build`
+- เปิดใช้ที่ `http://192.168.100.98:8081` (Windows ต้องอยู่ใน allowlist ของ nginx บน Ubuntu — อยู่แล้ว)
 
 > **เปลี่ยน `.env.production` บน Ubuntu:** รัน `bash deploy/deploy.sh` (ลบ + สตาร์ต pm2 ใหม่เพื่อรับ env ใหม่) — `pm2 reload --update-env` ไม่ทับ env เดิม ห้ามพึ่ง
 
 ### 7.5 ทดสอบ
 
 - API: Postman collection (ข้อ 4) — `baseUrl` = `http://192.168.100.88:8081`
-- **ห้ามยิง `/api/*` ที่ Windows (`:8081` ของ 192.168.100.98 หรือ `127.0.0.1:3001`) เพื่อทดสอบ API** — Next.js บน Windows ไม่มี `DATABASE_URL` จะได้ 500 `internal server error` เสมอ (ปกติ) Windows ทำหน้าที่เสิร์ฟหน้าเว็บเท่านั้น หน้าเว็บเรียก API ไปที่ Ubuntu ผ่าน `NEXT_PUBLIC_API_BASE_URL` — ทดสอบ API ที่ Ubuntu (`192.168.100.88:8081`) เท่านั้น
+- **ห้ามยิง `/api/*` ที่ Windows (`:8081` ของ 192.168.100.98 หรือ `127.0.0.1:3001`) เพื่อทดสอบ API** — Next.js บน Windows ไม่มี `DATABASE_URL` จะได้ 500 `internal server error` เสมอ (ปกติ) Windows ทำหน้าที่เสิร์ฟหน้าเว็บเท่านั้น หน้าเว็บเรียก API ไปที่ Ubuntu ผ่าน `UPSTREAM_API_URL` + `UPSTREAM_API_KEY` (ฝั่งเซิร์ฟเวอร์) — ทดสอบ API ที่ Ubuntu (`192.168.100.88:8081`) เท่านั้น
 - หน้าเว็บ: เปิด `http://192.168.100.88:8081` และ `http://192.168.100.98:8081` ต้องเห็นหนังสือ 12 เล่ม พิมพ์ค้นหาผู้แต่ง/สำนักพิมพ์แล้วรายการกรองตาม (F12 ที่ `:8081` ของ Windows ต้องไม่มี error CORS)
 - Ubuntu: `pm2 status` (`bookshop` online), `sudo ss -tlnp | grep -E ':8081|:3001|:5432'` (3001, 5432 ต้องเป็น 127.0.0.1), `sudo -u postgres psql bookshop_db -c "SELECT count(*) FROM books;"` (ต้องได้ 12)
 - DB ล่ม: `sudo systemctl stop postgresql` → `/api/health` ต้องได้ 503 แล้ว `sudo systemctl start postgresql` (ระวัง: กระทบ To Do List ด้วย)
@@ -222,6 +233,7 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - อัปเดตไฟล์นี้ทุกครั้งที่เปลี่ยนโครงสร้างหรือ flow
 - UI ใช้ Tailwind utility class (ไม่เขียน CSS แยก)
 - CORS: middleware ต้องตอบ preflight `OPTIONS` ด้วย (ทำแล้ว)
+- API Key: ห้าม commit key / ห้ามใส่ใน `NEXT_PUBLIC_*` / endpoint ใหม่ใต้ `/api/` ได้การตรวจ key จาก middleware อัตโนมัติ (เว้นแต่เพิ่มใน `PUBLIC_PATHS`)
 - ตอบผู้ใช้เป็นภาษาไทย
 
 ## 9. สถานะ
@@ -234,5 +246,6 @@ sudo ss -tlnp | grep -E '5432|3001'         # ต้องเป็น 127.0.0.1
 - [ ] สร้าง repo `Bookshop_Todo_List_Next.js` บน GitHub แล้ว push
 - [ ] ยังไม่ได้รัน Postman collection ในโปรแกรม Postman จริง (ทุกเคสยิงด้วย curl ผ่านแล้ว)
 - [x] ไอคอนเว็บ `src/app/icon.svg` (แก้ favicon 404)
-- [ ] API ไม่มีระบบล็อกอิน (พอสำหรับ lab ภายใน)
+- [x] API Key + หน้าเว็บ SSR + จำกัด IP ที่ nginx (ชุด 1) — โค้ดและ key เสร็จ; nginx allowlist ต้องใช้ sudo บน Ubuntu
+- [ ] ยังไม่มีระบบ login ผู้ใช้ / HTTPS (ทางเลือกต่อยอด: JWT + ตาราง users, ใบรับรองที่ nginx)
 - [ ] ภาพ `Todo_List.jpg` เป็นของโปรเจคเดิม (และยังเขียน Apache)
