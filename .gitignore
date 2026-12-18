@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# env — commit เฉพาะ .env.example
+.env
+.env.*
+!.env.example
+
+npm-debug.log*
+.DS_Store
