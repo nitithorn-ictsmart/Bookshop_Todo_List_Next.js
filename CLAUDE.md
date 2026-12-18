@@ -182,8 +182,8 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] ทดสอบกับ PostgreSQL บน Ubuntu (2026-12-18: deploy สำเร็จ, health ok, CRUD + ภาษาไทยผ่าน, CORS ผ่าน)
 - [x] เขียนสคริปต์ตั้งค่า Ubuntu (`deploy/setup-ubuntu.sh`) — ยังไม่ได้รันจริง
 - [x] รัน setup-ubuntu.sh บน Ubuntu, nginx + pm2 ทำงาน
-- [ ] pm2 startup ตอนบูต (ข้อ 7.2.2 — ต้อง sudo) และทดสอบรีบูต
+- [x] pm2 startup ตอนบูต (ข้อ 7.2.2) — ทดสอบรีบูตแล้ว แอปขึ้นเอง (2026-12-18)
 - [ ] ตรวจ/แก้เครือข่าย VM (การ์ดมี error/drop ทำให้ดาวน์โหลดช้า)
-- [ ] ทดสอบ UI ในเบราว์เซอร์
+- [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
 - [ ] IIS บน Windows: ติดตั้ง ARR (URL Rewrite มีแล้ว), เปิด Enable proxy, วาง `deploy/iis-web.config`
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
