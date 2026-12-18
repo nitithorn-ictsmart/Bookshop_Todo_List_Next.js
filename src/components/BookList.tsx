@@ -39,7 +39,7 @@ export default function BookList() {
       <div className="rounded-xl bg-white p-4 shadow-sm">
         <input
           className={input}
-          placeholder="ค้นหา ชื่อหนังสือ / ผู้แต่ง / สำนักพิมพ์ / ISBN"
+          placeholder="ค้นหา ชื่อหนังสือ / ผู้แต่ง / สำนักพิมพ์ / ISBN / ปี"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

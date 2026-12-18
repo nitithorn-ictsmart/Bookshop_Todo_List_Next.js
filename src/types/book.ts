@@ -10,5 +10,5 @@ export interface BookFilter {
   author?: string;
   publisher?: string;
   year?: number; // ปีที่พิมพ์ ตรงเป๊ะ
-  q?: string; // ค้นรวม: title / author / publisher / isbn (OR)
+  q?: string; // ค้นรวม: title / author / publisher / isbn / ปี (OR)
 }

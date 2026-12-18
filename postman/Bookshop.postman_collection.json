@@ -533,6 +533,40 @@
       }
     },
     {
+      "name": "5.4 GET ค้นรวม q=2019 (ปี)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 และ 2 เล่ม ปี 2019\", () => { pm.response.to.have.status(200); const d = pm.response.json(); pm.expect(d).to.have.lengthOf(2); d.forEach(b => pm.expect(b.publish_year).to.eql(2019)); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=2019",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "2019"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "6. GET ตามปี year=2019 (2 เล่ม)",
       "event": [
         {
