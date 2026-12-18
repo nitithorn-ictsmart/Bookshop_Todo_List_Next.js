@@ -44,6 +44,7 @@ To_do_list/
 ├─ .env.example  .gitignore  ecosystem.config.cjs   (pm2)
 ├─ db/schema.sql                 ตาราง todos
 ├─ scripts/migrate.mjs           รัน schema.sql
+├─ scripts/e2e.mjs               ชุดทดสอบ E2E ยิงระบบจริง (npm run test:e2e)
 ├─ src/
 │  ├─ app/
 │  │  ├─ layout.tsx, page.tsx, globals.css
@@ -100,7 +101,11 @@ npm run typecheck      # ตรวจ TypeScript
 npm run build          # build production
 npm start              # รัน production
 npm run db:migrate     # สร้าง/อัปเดตตาราง (ต้องมี DATABASE_URL)
+npm run test:e2e       # ทดสอบระบบจริงครบ (API, validation, CORS, frontend, security) ~68 ข้อ
 ```
+
+`test:e2e` ยิง Ubuntu (`E2E_API_URL`, ค่าเริ่มต้น `http://192.168.100.88`) และ IIS บน Windows (`E2E_WIN_HOST`) เขียน/ลบข้อมูลจริงแล้วล้างเอง; ถ้า Windows ปิดอยู่ใช้ `E2E_SKIP_WIN=1` ควรรันหลังทุกครั้งที่ deploy
+
 
 ## 7. Deploy (Windows → GitHub → Ubuntu)
 
@@ -202,4 +207,8 @@ sudo ss -tlnp | grep -E '5432|3000'         # ต้องเป็น 127.0.0.1
 - [x] เครือข่าย VM: แก้แล้วโดยปิด RSC บน Windows host (ข้อ 7.2.1) — ดาวน์โหลด ~9 KB/s → ~11 MB/s
 - [x] ทดสอบ UI ในเบราว์เซอร์ (http://192.168.100.88 เปิดได้)
 - [x] IIS บน Windows: site `TodoList` พอร์ต 8080 ใช้งานได้ (`http://192.168.100.98:8080`) + task `TodoList-Next` รัน Next.js ตอนเปิดเครื่อง (2026-12-18)
+- [x] ทดสอบครบ (2026-12-18): `npm run test:e2e` 68/68, UI คลิกจริงด้วย Edge (เพิ่ม/ติ๊ก/แก้/ยกเลิก/ลบ/รีเฟรช) ผ่านทั้ง `:8080` และ Ubuntu, DB ล่ม → health 503 / API 500 ข้อความทั่วไป
+- [ ] ไม่มีไอคอนเว็บ (`/favicon.ico` = 404 ทำให้เกิด console error เล็กน้อย) — เพิ่ม `src/app/icon.svg` แล้ว deploy ได้
+- [ ] VM Ubuntu ไม่เริ่มเองเมื่อ Windows รีบูต (ต้องเปิดเอง หรือทำ Scheduled Task `VBoxManage startvm ... --type headless`)
+- [ ] API ไม่มีระบบล็อกอิน (ใครในเครือข่ายก็ CRUD ได้) — พอสำหรับ lab ภายใน
 - [ ] แก้ภาพ `Todo_List.jpg` จาก Apache เป็น nginx
